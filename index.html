@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#075e54" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>DriveChat — Chat-Style WhatsApp to Google Drive</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+    }
+    .chat-wallpaper {
+      background-color: #efeae2;
+      background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .dark-wallpaper {
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .bubble-out {
+      background: #d9fdd3;
+      color: #111b21;
+      border-radius: 12px 2px 12px 12px;
+      box-shadow: 0 1px 1px rgba(11, 20, 26, 0.12);
+    }
+    .drag-overlay {
+      backdrop-filter: blur(4px);
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.3); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-dvh overflow-hidden flex flex-col">
+
+  <!-- Main Responsive Split Shell -->
+  <div class="flex flex-1 min-h-0 max-w-6xl w-full mx-auto bg-white shadow-xl md:my-3 md:rounded-2xl overflow-hidden border border-slate-200">
+
+    <!-- LEFT PANE: FOLDER CHAT LIST -->
+    <aside id="sidebarPane" class="w-full md:w-80 lg:w-96 flex flex-col border-r border-slate-200 bg-white shrink-0">
+      <!-- Top Header -->
+      <header class="bg-[#075e54] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-full bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center font-bold text-sm shrink-0">
+            DC
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-bold text-base leading-tight truncate">DriveChat</h1>
+            <p id="modeSubtext" class="text-[11px] text-emerald-100 truncate">Demo Mode · Tap ⚙️ to connect Drive</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="simulateShareBtn" title="Simulate WhatsApp Share" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-medium transition">
+            Share Test
+          </button>
+          <button id="openSettingsBtn" title="Drive Settings" class="p-2 rounded-lg hover:bg-white/15 transition" aria-label="Settings">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Incoming Share Banner (when files/text are waiting to be dropped into a chat) -->
+      <div id="incomingShareBar" class="hidden bg-amber-50 border-b border-amber-200 px-3.5 py-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-amber-900">📥 Shared from WhatsApp</div>
+            <div id="incomingShareSummary" class="text-xs text-amber-800 truncate mt-0.5">Tap any folder-chat below to drop & upload</div>
+          </div>
+          <button id="cancelIncomingShareBtn" class="text-xs font-semibold text-amber-700 hover:text-amber-900 px-2 py-0.5 rounded bg-amber-200/60 shrink-0">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Search + Add Folder -->
+      <div class="p-2.5 border-b border-slate-100 flex items-center gap-2 bg-slate-50/70">
+        <div class="relative flex-1">
+          <input id="chatSearchInput" type="text" placeholder="Search folder chats..." class="w-full pl-8 pr-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+        </div>
+        <button id="addFolderBtn" class="px-3 py-1.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shrink-0 transition">
+          + Folder
+        </button>
+      </div>
+
+      <!-- Background Queue Summary Pill -->
+      <div id="globalQueueBar" class="hidden px-3.5 py-1.5 bg-emerald-50 border-b border-emerald-100 text-xs text-emerald-800 flex items-center justify-between">
+        <span id="globalQueueText">Uploading in background...</span>
+        <button id="retryAllBtn" class="hidden font-semibold underline text-emerald-900">Retry Failed</button>
+      </div>
+
+      <!-- Folder Chat List -->
+      <div id="chatList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
+    </aside>
+
+    <!-- RIGHT PANE: ACTIVE FOLDER CHAT -->
+    <section id="chatPane" class="hidden md:flex flex-1 flex-col min-w-0 relative chat-wallpaper">
+      <!-- Chat Header -->
+      <header class="bg-[#075e54] text-white px-3 py-2.5 flex items-center justify-between gap-2 shrink-0 shadow-sm">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="mobileBackBtn" class="md:hidden p-1.5 -ml-1 rounded-lg hover:bg-white/15" aria-label="Back to chats">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div id="activeChatAvatar" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center text-lg shrink-0">📁</div>
+          <div class="min-w-0">
+            <h2 id="activeChatTitle" class="font-bold text-sm sm:text-base leading-tight truncate">Select a Folder Chat</h2>
+            <p id="activeChatSub" class="text-[11px] text-emerald-100 truncate">Drop messages or files — auto-uploads in background</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="viewLogBtn" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-medium transition">
+            Chat Log.txt
+          </button>
+          <button id="editActiveFolderBtn" class="p-2 rounded-lg hover:bg-white/15 transition" title="Folder Info & Edit" aria-label="Edit folder">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Drag & Drop Overlay -->
+      <div id="dragOverlay" class="hidden absolute inset-0 z-30 bg-emerald-900/70 drag-overlay flex items-center justify-center p-6 pointer-events-none">
+        <div class="bg-white rounded-2xl p-6 text-center max-w-xs shadow-2xl border-2 border-dashed border-emerald-500">
+          <div class="text-4xl mb-2">📂</div>
+          <div class="font-bold text-slate-900">Drop files to upload</div>
+          <p class="text-xs text-slate-600 mt-1">PDF, Office docs, images, audio &amp; ZIPs upload automatically in the background.</p>
+        </div>
+      </div>
+
+      <!-- Messages Timeline -->
+      <div id="messagesContainer" class="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-2.5"></div>
+
+      <!-- Composer Bar -->
+      <footer class="bg-[#f0f2f5] border-t border-slate-200 px-2.5 py-2 flex items-end gap-2 shrink-0">
+        <input id="filePickerInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,image/*,audio/*,application/pdf" class="hidden" />
+        <button id="attachBtn" class="p-2.5 rounded-full text-slate-600 hover:bg-slate-200/80 transition shrink-0" title="Attach files (PDF, Docs, Images, Audio, ZIP)" aria-label="Attach files">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+        </button>
+        <div class="flex-1 bg-white rounded-2xl border border-slate-200 px-3.5 py-2 focus-within:border-emerald-600 transition">
+          <textarea id="msgInput" rows="1" placeholder="Paste message or drop files here..." class="w-full resize-none text-sm bg-transparent focus:outline-none max-h-28 leading-snug"></textarea>
+        </div>
+        <button id="sendBtn" class="p-2.5 rounded-full bg-[#00a884] hover:bg-[#008f70] text-white shadow-sm transition shrink-0" aria-label="Send">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- MODAL: ADD / EDIT FOLDER CHAT -->
+  <div id="folderModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="folderModalTitle" class="font-bold text-base">New Google Drive Folder Chat</h3>
+        <button data-close-modal="folderModal" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+      </div>
+      <form id="folderForm" class="space-y-3">
+        <input type="hidden" id="editFolderIdInternal" value="" />
+        <div class="grid grid-cols-4 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Icon</label>
+            <input id="fEmoji" type="text" value="📁" maxlength="4" class="w-full px-3 py-2 text-center border border-slate-200 rounded-xl text-base bg-slate-50" />
+          </div>
+          <div class="col-span-3">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Chat / Folder Name</label>
+            <input id="fName" type="text" required placeholder="e.g. Official Letters, Tax 2026" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Google Drive Folder Link or ID</label>
+          <input id="fDriveId" type="text" required placeholder="https://drive.google.com/drive/folders/... or ID" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600" />
+          <p class="text-[11px] text-slate-500 mt-1">Text messages dropped in this chat append to <strong>Chat Log.txt</strong> inside this folder.</p>
+        </div>
+        <div class="flex items-center justify-between pt-2 gap-2">
+          <button type="button" id="deleteFolderBtn" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100">Delete Chat</button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" data-close-modal="folderModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#075e54] text-white hover:bg-[#064e46]">Save Chat</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS (DIRECT DRIVE API OAUTH) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-base">Google Drive OAuth Settings</h3>
+        <button data-close-modal="settingsModal" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+          <strong>Direct Drive API OAuth 2.0:</strong> Uses multipart upload for files ≤ 5 MB and <strong>resumable upload</strong> for large files (&gt; 40 MB+). Without a Client ID, the preview runs in safe <strong>Demo Mode</strong> so you can test the chat UX.
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Google Cloud OAuth Client ID</label>
+          <input id="oauthClientIdInput" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600" />
+        </div>
+        <div class="flex gap-2">
+          <button id="saveOauthBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#075e54] text-white hover:bg-[#064e46]">Save Client ID</button>
+          <button id="connectDriveBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-100 text-emerald-900 hover:bg-emerald-200">Authorize Drive</button>
+        </div>
+        <div id="oauthStatusMsg" class="text-xs text-slate-600"></div>
+
+        <hr class="border-slate-200 my-2" />
+
+        <div>
+          <div class="text-xs font-semibold text-slate-700 mb-1.5">Backup / Restore Folder Chats</div>
+          <div class="flex gap-2">
+            <button id="exportJsonBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Export JSON</button>
+            <button id="importJsonBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Import JSON</button>
+            <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHAT LOG.TXT PREVIEW -->
+  <div id="logModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl flex flex-col max-h-[82dvh]">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h3 id="logModalTitle" class="font-bold text-base">Chat Log.txt</h3>
+          <p class="text-[11px] text-slate-500">Auto-appended text log stored inside this Google Drive folder</p>
+        </div>
+        <button data-close-modal="logModal" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+      </div>
+      <pre id="logModalContent" class="flex-1 overflow-auto bg-slate-900 text-emerald-300 text-xs p-3.5 rounded-xl whitespace-pre-wrap font-mono leading-relaxed"></pre>
+      <div class="flex justify-end gap-2 mt-3">
+        <button id="copyLogBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Copy Log</button>
+        <button data-close-modal="logModal" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#075e54] text-white">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    // --- Safe Storage Wrappers ---
+    const LS_KEY = 'drivechat_state_v1';
+    function readStore() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+    function writeStore(obj) {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(obj));
+      } catch {}
+    }
+
+    // --- Initial State ---
+    const defaultFolders = [
+      {
+        id: 'chat_official',
+        emoji: '🏛️',
+        name: 'Official Letters',
+        driveFolderId: '1DemoOfficialFolderID',
+        messages: [
+          {
+            id: 'm1',
+            kind: 'file',
+            fileName: 'Railway_Circular_2026_12.pdf',
+            fileSize: 1482000,
+            mimeType: 'application/pdf',
+            timestamp: Date.now() - 3600 * 1000 * 5,
+            status: 'uploaded',
+            progress: 100,
+            driveUrl: 'https://drive.google.com'
+          },
+          {
+            id: 'm2',
+            kind: 'text',
+            text: 'Follow up with HQ regarding inspection schedule on Friday.',
+            timestamp: Date.now() - 3600 * 1000 * 2,
+            status: 'uploaded',
+            progress: 100,
+            driveUrl: 'https://drive.google.com'
+          }
+        ]
+      },
+      {
+        id: 'chat_receipts',
+        emoji: '🧾',
+        name: 'Bills & Receipts',
+        driveFolderId: '1DemoReceiptsFolderID',
+        messages: [
+          {
+            id: 'm3',
+            kind: 'file',
+            fileName: 'Broadband_Invoice_Dec.pdf',
+            fileSize: 412000,
+            mimeType: 'application/pdf',
+            timestamp: Date.now() - 3600 * 1000 * 26,
+            status: 'uploaded',
+            progress: 100,
+            driveUrl: 'https://drive.google.com'
+          }
+        ]
+      },
+      {
+        id: 'chat_reading',
+        emoji: '📚',
+        name: 'Reading & Notes',
+        driveFolderId: '1DemoReadingFolderID',
+        messages: []
+      },
+      {
+        id: 'chat_media',
+        emoji: '🎙️',
+        name: 'Voice Notes & Media',
+        driveFolderId: '1DemoMediaFolderID',
+        messages: []
+      }
+    ];
+
+    const saved = readStore();
+    const state = {
+      folders: (saved && Array.isArray(saved.folders) && saved.folders.length) ? saved.folders : defaultFolders,
+      activeFolderId: (saved && saved.activeFolderId) ? saved.activeFolderId : 'chat_official',
+      oauthClientId: (saved && saved.oauthClientId) ? saved.oauthClientId : '',
+      searchQuery: '',
+      incomingShare: null, // { text, files: [{ name, size, type, fileObj }] }
+      mobileViewingChat: false
+    };
+
+    // In-memory File objects for active upload queue (keyed by message id)
+    const pendingBlobs = new Map();
+    let oauthToken = '';
+    let oauthExpiry = 0;
+    let queueRunning = false;
+
+    function persist() {
+      writeStore({
+        folders: state.folders,
+        activeFolderId: state.activeFolderId,
+        oauthClientId: state.oauthClientId
+      });
+    }
+
+    // --- Helpers ---
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    function fmtSize(bytes) {
+      if (!bytes) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(u.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+    }
+
+    function fmtTime(ts) {
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function fmtStamp(ts) {
+      const d = new Date(ts);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function extractDriveId(raw) {
+      const s = (raw || '').trim();
+      const m1 = s.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return m2[1];
+      return s.replace(/[^a-zA-Z0-9_-]/g, '');
+    }
+
+    function fileBadge(name) {
+      const ext = (name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+      const map = {
+        PDF: 'bg-red-600',
+        DOC: 'bg-blue-600', DOCX: 'bg-blue-600',
+        XLS: 'bg-emerald-600', XLSX: 'bg-emerald-600',
+        PPT: 'bg-orange-600', PPTX: 'bg-orange-600',
+        ZIP: 'bg-amber-600',
+        MP3: 'bg-purple-600', OGG: 'bg-purple-600', M4A: 'bg-purple-600', WAV: 'bg-purple-600',
+        JPG: 'bg-teal-600', JPEG: 'bg-teal-600', PNG: 'bg-teal-600', WEBP: 'bg-teal-600'
+      };
+      return { ext, cls: map[ext] || 'bg-slate-600' };
+    }
+
+    function getActiveFolder() {
+      return state.folders.find((f) => f.id === state.activeFolderId) || state.folders[0] || null;
+    }
+
+    function isLiveDriveReady() {
+      return Boolean(state.oauthClientId && oauthToken && Date.now() < oauthExpiry - 60000);
+    }
+
+    // --- Google Drive API OAuth 2.0 ---
+    function requestOAuthToken() {
+      return new Promise((resolve, reject) => {
+        if (!state.oauthClientId) return reject(new Error('No OAuth Client ID configured'));
+        if (oauthToken && Date.now() < oauthExpiry - 60000) return resolve(oauthToken);
+        if (!window.google || !google.accounts || !google.accounts.oauth2) {
+          return reject(new Error('Google Identity script not ready'));
+        }
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: state.oauthClientId,
+          scope: 'https://www.googleapis.com/auth/drive',
+          callback: (resp) => {
+            if (resp.error) return reject(new Error(resp.error));
+            oauthToken = resp.access_token;
+            oauthExpiry = Date.now() + (resp.expires_in || 3600) * 1000;
+            updateModeHeader();
+            resolve(oauthToken);
+          }
+        });
+        client.requestAccessToken();
+      });
+    }
+
+    async function liveAppendChatLog(folderId, messageText, timestamp) {
+      const token = oauthToken;
+      const entry = `[${fmtStamp(timestamp)}] ${messageText}\n`;
+      const q = encodeURIComponent(`name='Chat Log.txt' and '${folderId}' in parents and trashed=false`);
+      const listResp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,webViewLink)`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!listResp.ok) throw new Error(`Drive search failed (${listResp.status})`);
+      const listData = await listResp.json();
+      const existing = listData.files && listData.files[0];
+
+      if (existing) {
+        const readResp = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const oldText = readResp.ok ? await readResp.text() : '';
+        const combined = oldText ? `${oldText.replace(/\n*$/, '\n')}${entry}` : entry;
+        const patchResp = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,webViewLink`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'text/plain; charset=UTF-8'
+          },
+          body: combined
+        });
+        if (!patchResp.ok) throw new Error(`Log update failed (${patchResp.status})`);
+        const updated = await patchResp.json();
+        return updated.webViewLink || `https://drive.google.com/file/d/${existing.id}/view`;
+      } else {
+        const meta = { name: 'Chat Log.txt', mimeType: 'text/plain', parents: [folderId] };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+        form.append('file', new Blob([entry], { type: 'text/plain' }), 'Chat Log.txt');
+        const createResp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: form
+        });
+        if (!createResp.ok) throw new Error(`Log create failed (${createResp.status})`);
+        const created = await createResp.json();
+        return created.webViewLink || `https://drive.google.com/file/d/${created.id}/view`;
+      }
+    }
+
+    async function liveUploadFile(folderId, fileObj, fileName, mimeType, onProgress) {
+      const token = oauthToken;
+      const useResumable = fileObj.size > 5 * 1024 * 1024;
+      if (!useResumable) {
+        const meta = { name: fileName, mimeType: mimeType || 'application/octet-stream', parents: [folderId] };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+        form.append('file', fileObj, fileName);
+        onProgress(40);
+        const resp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: form
+        });
+        if (!resp.ok) throw new Error(`Upload failed (${resp.status})`);
+        onProgress(100);
+        const data = await resp.json();
+        return data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`;
+      }
+
+      // Resumable upload for large files (> 5 MB, including > 40 MB)
+      const initResp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': mimeType || 'application/octet-stream',
+          'X-Upload-Content-Length': String(fileObj.size)
+        },
+        body: JSON.stringify({ name: fileName, parents: [folderId] })
+      });
+      if (!initResp.ok) throw new Error(`Resumable init failed (${initResp.status})`);
+      const uploadUrl = initResp.headers.get('Location');
+      if (!uploadUrl) throw new Error('Missing resumable upload URL');
+
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', uploadUrl);
+        xhr.setRequestHeader('Content-Type', mimeType || 'application/octet-stream');
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const data = JSON.parse(xhr.responseText || '{}');
+            resolve(data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`);
+          } else {
+            reject(new Error(`Resumable PUT failed (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error during upload'));
+        xhr.send(fileObj);
+      });
+    }
+
+    // --- Background Upload Queue Processor ("Drop and Forget") ---
+    async function processBackgroundQueue() {
+      if (queueRunning) return;
+      queueRunning = true;
+
+      try {
+        while (true) {
+          let nextTask = null;
+          for (const folder of state.folders) {
+            const msg = folder.messages.find((m) => m.status === 'queued');
+            if (msg) {
+              nextTask = { folder, msg };
+              break;
+            }
+          }
+          if (!nextTask) break;
+
+          const { folder, msg } = nextTask;
+          msg.status = 'uploading';
+          msg.progress = 10;
+          renderAll();
+
+          try {
+            if (isLiveDriveReady()) {
+              if (msg.kind === 'text') {
+                msg.progress = 50;
+                renderAll();
+                msg.driveUrl = await liveAppendChatLog(folder.driveFolderId, msg.text, msg.timestamp);
+              } else {
+                const blob = pendingBlobs.get(msg.id);
+                if (!blob) throw new Error('File buffer missing — re-attach');
+                msg.driveUrl = await liveUploadFile(
+                  folder.driveFolderId,
+                  blob,
+                  msg.fileName,
+                  msg.mimeType,
+                  (pct) => {
+                    msg.progress = pct;
+                    renderMessages();
+                  }
+                );
+                pendingBlobs.delete(msg.id);
+              }
+            } else {
+              // Realistic background upload simulation in Demo Mode
+              for (const pct of [30, 65, 92, 100]) {
+                await new Promise((r) => setTimeout(r, 260));
+                msg.progress = pct;
+                renderMessages();
+              }
+              msg.driveUrl = `https://drive.google.com/drive/folders/${encodeURIComponent(folder.driveFolderId)}`;
+              pendingBlobs.delete(msg.id);
+            }
+            msg.status = 'uploaded';
+            msg.progress = 100;
+            msg.error = '';
+          } catch (err) {
+            msg.status = 'failed';
+            msg.error = err.message || 'Upload failed';
+          }
+
+          persist();
+          renderAll();
+        }
+      } finally {
+        queueRunning = false;
+        renderGlobalQueueBar();
+      }
+    }
+
+    // --- Enqueue Actions ---
+    function enqueueText(folderId, text) {
+      const folder = state.folders.find((f) => f.id === folderId);
+      if (!folder || !text.trim()) return;
+      folder.messages.push({
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'text',
+        text: text.trim(),
+        timestamp: Date.now(),
+        status: 'queued',
+        progress: 0
+      });
+      persist();
+      renderAll();
+      processBackgroundQueue();
+    }
+
+    function enqueueFiles(folderId, fileList) {
+      const folder = state.folders.find((f) => f.id === folderId);
+      if (!folder || !fileList || fileList.length === 0) return;
+      Array.from(fileList).forEach((file, i) => {
+        const id = `file_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+        if (file instanceof Blob) {
+          pendingBlobs.set(id, file);
+        }
+        folder.messages.push({
+          id,
+          kind: 'file',
+          fileName: file.name || `WhatsApp_File_${i + 1}.pdf`,
+          fileSize: file.size || 0,
+          mimeType: file.type || 'application/octet-stream',
+          timestamp: Date.now() + i,
+          status: 'queued',
+          progress: 0
+        });
+      });
+      persist();
+      renderAll();
+      processBackgroundQueue();
+    }
+
+    // --- Rendering ---
+    function updateModeHeader() {
+      const sub = document.getElementById('modeSubtext');
+      if (isLiveDriveReady()) {
+        sub.textContent = 'Live Google Drive API · Connected';
+      } else if (state.oauthClientId) {
+        sub.textContent = 'Client ID saved · Tap ⚙️ to Authorize';
+      } else {
+        sub.textContent = 'Demo Mode · Tap ⚙️ to connect Drive';
+      }
+    }
+
+    function updateResponsivePanes() {
+      const sidebar = document.getElementById('sidebarPane');
+      const chat = document.getElementById('chatPane');
+      if (window.innerWidth < 768) {
+        sidebar.classList.toggle('hidden', state.mobileViewingChat);
+        chat.classList.toggle('hidden', !state.mobileViewingChat);
+        chat.classList.toggle('flex', state.mobileViewingChat);
+      } else {
+        sidebar.classList.remove('hidden');
+        chat.classList.remove('hidden');
+        chat.classList.add('flex');
+      }
+    }
+
+    function renderGlobalQueueBar() {
+      let pending = 0;
+      let failed = 0;
+      state.folders.forEach((f) => {
+        f.messages.forEach((m) => {
+          if (m.status === 'queued' || m.status === 'uploading') pending++;
+          if (m.status === 'failed') failed++;
+        });
+      });
+      const bar = document.getElementById('globalQueueBar');
+      const text = document.getElementById('globalQueueText');
+      const retryBtn = document.getElementById('retryAllBtn');
+
+      if (pending === 0 && failed === 0) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      if (pending > 0) {
+        text.textContent = `⏫ Uploading ${pending} item${pending > 1 ? 's' : ''} in background...`;
+      } else {
+        text.textContent = `⚠️ ${failed} upload${failed > 1 ? 's' : ''} paused`;
+      }
+      retryBtn.classList.toggle('hidden', failed === 0);
+    }
+
+    function renderChatList() {
+      const container = document.getElementById('chatList');
+      const q = state.searchQuery.trim().toLowerCase();
+      const list = state.folders.filter((f) => f.name.toLowerCase().includes(q));
+
+      container.innerHTML = '';
+      if (list.length === 0) {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">No folder chats match your search.</div>';
+        return;
+      }
+
+      list.forEach((folder) => {
+        const last = folder.messages[folder.messages.length - 1];
+        const pendingCount = folder.messages.filter((m) => m.status === 'queued' || m.status === 'uploading').length;
+        const isActive = folder.id === state.activeFolderId;
+
+        const previewText = last
+          ? (last.kind === 'file' ? `📎 ${last.fileName}` : last.text)
+          : 'Tap to drop messages or files';
+        const timeText = last ? fmtTime(last.timestamp) : '';
+
+        const row = document.createElement('button');
+        row.className = `w-full text-left px-3.5 py-3 flex items-center gap-3 transition hover:bg-slate-50 ${
+          isActive ? 'bg-emerald-50/80' : ''
+        } ${state.incomingShare ? 'ring-1 ring-inset ring-amber-300 bg-amber-50/40 hover:bg-amber-100/50' : ''}`;
+
+        row.innerHTML = `
+          <div class="w-11 h-11 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xl shrink-0"></div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm text-slate-900 truncate"></span>
+              <span class="text-[11px] text-slate-400 shrink-0"></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <span class="text-xs text-slate-500 truncate"></span>
+              ${pendingCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shrink-0">${pendingCount}</span>` : ''}
+            </div>
+          </div>
+        `;
+        row.querySelector('div:first-child').textContent = folder.emoji || '📁';
+        row.querySelector('.font-semibold').textContent = folder.name;
+        row.querySelector('.text-slate-400').textContent = timeText;
+        row.querySelector('.text-slate-500').textContent = state.incomingShare ? 'Tap to drop shared item here →' : previewText;
+
+        row.addEventListener('click', () => {
+          state.activeFolderId = folder.id;
+          state.mobileViewingChat = true;
+          persist();
+
+          if (state.incomingShare) {
+            const payload = state.incomingShare;
+            state.incomingShare = null;
+            renderIncomingShareBar();
+            if (payload.text) enqueueText(folder.id, payload.text);
+            if (payload.files && payload.files.length) enqueueFiles(folder.id, payload.files);
+            toast(`Dropped into "${folder.name}" — uploading in background`);
+          }
+
+          renderAll();
+        });
+        container.appendChild(row);
+      });
+    }
+
+    function renderIncomingShareBar() {
+      const bar = document.getElementById('incomingShareBar');
+      const sum = document.getElementById('incomingShareSummary');
+      if (!state.incomingShare) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const parts = [];
+      if (state.incomingShare.files && state.incomingShare.files.length) {
+        parts.push(`${state.incomingShare.files.length} file(s)`);
+      }
+      if (state.incomingShare.text) parts.push('1 text message');
+      sum.textContent = `${parts.join(' + ')} — tap a folder-chat below to save`;
+    }
+
+    function renderMessages() {
+      const folder = getActiveFolder();
+      const container = document.getElementById('messagesContainer');
+      if (!folder) return;
+
+      document.getElementById('activeChatAvatar').textContent = folder.emoji || '📁';
+      document.getElementById('activeChatTitle').textContent = folder.name;
+      const uploadingHere = folder.messages.filter((m) => m.status === 'queued' || m.status === 'uploading').length;
+      document.getElementById('activeChatSub').textContent = uploadingHere > 0
+        ? `Uploading ${uploadingHere} item${uploadingHere > 1 ? 's' : ''} to Drive in background...`
+        : `Google Drive Folder · ${folder.messages.length} saved item${folder.messages.length === 1 ? '' : 's'}`;
+
+      container.innerHTML = '';
+
+      if (folder.messages.length === 0) {
+        container.innerHTML = `
+          <div class="max-w-xs mx-auto mt-10 bg-white/90 rounded-2xl p-5 text-center shadow-sm border border-slate-200/70">
+            <div class="text-3xl mb-2">${folder.emoji || '📁'}</div>
+            <div class="font-bold text-sm text-slate-800">${folder.name}</div>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+              Paste a message, attach files (PDF, Docs, Images, Audio, ZIP), or drag-and-drop here. Everything uploads to this Drive folder in the background.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      folder.messages.forEach((m) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'flex justify-end';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble-out max-w-[86%] sm:max-w-[75%] px-3 py-2 text-sm';
+
+        if (m.kind === 'file') {
+          const b = fileBadge(m.fileName);
+          bubble.innerHTML = `
+            <div class="flex items-center gap-2.5 bg-white/70 rounded-lg p-2 border border-emerald-900/10">
+              <span class="${b.cls} text-white text-[10px] font-bold px-2 py-1.5 rounded-md shrink-0">${b.ext}</span>
+              <div class="min-w-0 flex-1">
+                <div class="font-semibold text-xs text-slate-900 truncate fname"></div>
+                <div class="text-[11px] text-slate-500">${fmtSize(m.fileSize)}</div>
+              </div>
+            </div>
+          `;
+          bubble.querySelector('.fname').textContent = m.fileName;
+        } else {
+          const p = document.createElement('div');
+          p.className = 'whitespace-pre-wrap break-words leading-relaxed text-[13.5px]';
+          p.textContent = m.text;
+          bubble.appendChild(p);
+        }
+
+        // Progress bar when uploading
+        if (m.status === 'uploading') {
+          const prog = document.createElement('div');
+          prog.className = 'mt-1.5 h-1.5 w-full bg-emerald-900/10 rounded-full overflow-hidden';
+          prog.innerHTML = `<div class="h-full bg-emerald-600 transition-all duration-200" style="width:${m.progress || 15}%"></div>`;
+          bubble.appendChild(prog);
+        }
+
+        // Footer row: Drive link / status tick / time
+        const foot = document.createElement('div');
+        foot.className = 'flex items-center justify-end gap-2 mt-1 text-[10.5px] text-slate-500';
+
+        if (m.status === 'uploaded') {
+          const label = m.kind === 'text' ? 'Chat Log.txt' : 'Drive';
+          foot.innerHTML = `
+            <a href="${m.driveUrl || 'https://drive.google.com'}" target="_blank" rel="noopener" class="text-emerald-800 font-semibold hover:underline">↗ ${label}</a>
+            <span>${fmtTime(m.timestamp)}</span>
+            <span class="text-sky-600 font-bold" title="Uploaded to Google Drive">✓✓</span>
+          `;
+        } else if (m.status === 'uploading') {
+          foot.innerHTML = `<span>Uploading ${m.progress || 0}%</span><span>${fmtTime(m.timestamp)}</span><span>🕒</span>`;
+        } else if (m.status === 'queued') {
+          foot.innerHTML = `<span>Queued</span><span>${fmtTime(m.timestamp)}</span><span>🕒</span>`;
+        } else {
+          foot.innerHTML = `
+            <button class="retry-one text-red-600 font-semibold underline">Retry</button>
+            <span class="text-red-600">Failed</span>
+            <span>${fmtTime(m.timestamp)}</span>
+          `;
+          foot.querySelector('.retry-one').addEventListener('click', () => {
+            m.status = 'queued';
+            renderAll();
+            processBackgroundQueue();
+          });
+        }
+
+        bubble.appendChild(foot);
+        wrap.appendChild(bubble);
+        container.appendChild(wrap);
+      });
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderAll() {
+      updateModeHeader();
+      updateResponsivePanes();
+      renderIncomingShareBar();
+      renderGlobalQueueBar();
+      renderChatList();
+      renderMessages();
+    }
+
+    // --- Event Listeners ---
+    window.addEventListener('resize', updateResponsivePanes);
+
+    document.getElementById('mobileBackBtn').addEventListener('click', () => {
+      state.mobileViewingChat = false;
+      updateResponsivePanes();
+    });
+
+    document.getElementById('chatSearchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderChatList();
+    });
+
+    // Send text message
+    function handleSendMessage() {
+      const input = document.getElementById('msgInput');
+      const val = input.value.trim();
+      const folder = getActiveFolder();
+      if (!val || !folder) return;
+      input.value = '';
+      input.style.height = 'auto';
+      enqueueText(folder.id, val);
+    }
+
+    document.getElementById('sendBtn').addEventListener('click', handleSendMessage);
+
+    document.getElementById('msgInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSendMessage();
+      }
+    });
+
+    document.getElementById('msgInput').addEventListener('input', (e) => {
+      e.target.style.height = 'auto';
+      e.target.style.height = Math.min(e.target.scrollHeight, 112) + 'px';
+    });
+
+    // Paste files directly into composer
+    document.getElementById('msgInput').addEventListener('paste', (e) => {
+      const files = e.clipboardData && e.clipboardData.files;
+      const folder = getActiveFolder();
+      if (files && files.length > 0 && folder) {
+        e.preventDefault();
+        enqueueFiles(folder.id, files);
+        toast(`Pasted ${files.length} file(s) — uploading in background`);
+      }
+    });
+
+    // Attach files via paperclip
+    document.getElementById('attachBtn').addEventListener('click', () => {
+      document.getElementById('filePickerInput').click();
+    });
+
+    document.getElementById('filePickerInput').addEventListener('change', (e) => {
+      const folder = getActiveFolder();
+      if (folder && e.target.files && e.target.files.length) {
+        enqueueFiles(folder.id, e.target.files);
+      }
+      e.target.value = '';
+    });
+
+    // Drag and Drop onto chat pane
+    const chatPane = document.getElementById('chatPane');
+    const dragOverlay = document.getElementById('dragOverlay');
+    let dragCounter = 0;
+
+    chatPane.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dragOverlay.classList.remove('hidden');
+    });
+    chatPane.addEventListener('dragover', (e) => e.preventDefault());
+    chatPane.addEventListener('dragleave', () => {
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) dragOverlay.classList.add('hidden');
+    });
+    chatPane.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dragOverlay.classList.add('hidden');
+      const folder = getActiveFolder();
+      if (folder && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        enqueueFiles(folder.id, e.dataTransfer.files);
+      }
+    });
+
+    // Simulate WhatsApp Share Flow (great for previewing how Android Share Sheet works)
+    document.getElementById('simulateShareBtn').addEventListener('click', () => {
+      state.mobileViewingChat = false;
+      const mockPdf = new Blob(['%PDF-1.4 Demo'], { type: 'application/pdf' });
+      mockPdf.name = `WhatsApp_Attachment_${new Date().toISOString().slice(0, 10)}.pdf`;
+      state.incomingShare = {
+        text: 'Forwarded from WhatsApp: Please archive this document.',
+        files: [mockPdf]
+      };
+      renderAll();
+      toast('Tap any folder-chat on the left to drop & upload!');
+    });
+
+    document.getElementById('cancelIncomingShareBtn').addEventListener('click', () => {
+      state.incomingShare = null;
+      renderAll();
+    });
+
+    // Retry all failed
+    document.getElementById('retryAllBtn').addEventListener('click', () => {
+      state.folders.forEach((f) => {
+        f.messages.forEach((m) => {
+          if (m.status === 'failed') m.status = 'queued';
+        });
+      });
+      renderAll();
+      processBackgroundQueue();
+    });
+
+    // Modal close buttons
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+      });
+    });
+
+    // Add / Edit Folder Chat Modal
+    function openFolderModal(folderToEdit) {
+      const modal = document.getElementById('folderModal');
+      const delBtn = document.getElementById('deleteFolderBtn');
+      if (folderToEdit) {
+        document.getElementById('folderModalTitle').textContent = 'Edit Folder Chat';
+        document.getElementById('editFolderIdInternal').value = folderToEdit.id;
+        document.getElementById('fEmoji').value = folderToEdit.emoji || '📁';
+        document.getElementById('fName').value = folderToEdit.name;
+        document.getElementById('fDriveId').value = folderToEdit.driveFolderId;
+        delBtn.classList.toggle('hidden', state.folders.length <= 1);
+      } else {
+        document.getElementById('folderModalTitle').textContent = 'New Google Drive Folder Chat';
+        document.getElementById('editFolderIdInternal').value = '';
+        document.getElementById('fEmoji').value = '📁';
+        document.getElementById('fName').value = '';
+        document.getElementById('fDriveId').value = '';
+        delBtn.classList.add('hidden');
+      }
+      modal.classList.remove('hidden');
+    }
+
+    document.getElementById('addFolderBtn').addEventListener('click', () => openFolderModal(null));
+    document.getElementById('editActiveFolderBtn').addEventListener('click', () => {
+      const active = getActiveFolder();
+      if (active) openFolderModal(active);
+    });
+
+    document.getElementById('folderForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editFolderIdInternal').value;
+      const emoji = document.getElementById('fEmoji').value.trim() || '📁';
+      const name = document.getElementById('fName').value.trim();
+      const driveFolderId = extractDriveId(document.getElementById('fDriveId').value);
+      if (!name || !driveFolderId) return toast('Enter folder name and Drive link/ID');
+
+      if (editId) {
+        const f = state.folders.find((x) => x.id === editId);
+        if (f) {
+          f.emoji = emoji;
+          f.name = name;
+          f.driveFolderId = driveFolderId;
+        }
+        toast('Folder chat updated');
+      } else {
+        const newFolder = {
+          id: `chat_${Date.now()}`,
+          emoji,
+          name,
+          driveFolderId,
+          messages: []
+        };
+        state.folders.unshift(newFolder);
+        state.activeFolderId = newFolder.id;
+        state.mobileViewingChat = true;
+        toast(`Created "${name}" chat`);
+      }
+      persist();
+      document.getElementById('folderModal').classList.add('hidden');
+      renderAll();
+    });
+
+    document.getElementById('deleteFolderBtn').addEventListener('click', () => {
+      const editId = document.getElementById('editFolderIdInternal').value;
+      if (!editId || state.folders.length <= 1) return;
+      state.folders = state.folders.filter((f) => f.id !== editId);
+      state.activeFolderId = state.folders[0].id;
+      persist();
+      document.getElementById('folderModal').classList.add('hidden');
+      renderAll();
+      toast('Folder chat removed');
+    });
+
+    // View Chat Log.txt modal
+    document.getElementById('viewLogBtn').addEventListener('click', () => {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      document.getElementById('logModalTitle').textContent = `${folder.name} / Chat Log.txt`;
+      const textMsgs = folder.messages.filter((m) => m.kind === 'text');
+      const content = textMsgs.length
+        ? textMsgs.map((m) => `[${fmtStamp(m.timestamp)}] ${m.text}`).join('\n')
+        : '# Chat Log.txt is empty so far.\n# Any text message you drop into this chat is appended here automatically.';
+      document.getElementById('logModalContent').textContent = content;
+      document.getElementById('logModal').classList.remove('hidden');
+    });
+
+    document.getElementById('copyLogBtn').addEventListener('click', () => {
+      const txt = document.getElementById('logModalContent').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => toast('Log copied')).catch(() => fallbackCopy(txt));
+      } else {
+        fallbackCopy(txt);
+      }
+    });
+
+    function fallbackCopy(txt) {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('Log copied');
+    }
+
+    // Settings Modal
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      document.getElementById('oauthClientIdInput').value = state.oauthClientId || '';
+      document.getElementById('oauthStatusMsg').textContent = isLiveDriveReady()
+        ? '✅ Authorized with Google Drive.'
+        : 'Currently in Demo Mode (add your Google Cloud OAuth Client ID to upload to your live Drive).';
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+
+    document.getElementById('saveOauthBtn').addEventListener('click', () => {
+      state.oauthClientId = document.getElementById('oauthClientIdInput').value.trim();
+      persist();
+      updateModeHeader();
+      toast('OAuth Client ID saved');
+    });
+
+    document.getElementById('connectDriveBtn').addEventListener('click', async () => {
+      state.oauthClientId = document.getElementById('oauthClientIdInput').value.trim();
+      persist();
+      if (!state.oauthClientId) {
+        document.getElementById('oauthStatusMsg').textContent = '⚠️ Paste your Google Cloud OAuth Client ID first.';
+        return;
+      }
+      try {
+        await requestOAuthToken();
+        document.getElementById('oauthStatusMsg').textContent = '✅ Connected to Google Drive! Queued items will now upload live.';
+        toast('Google Drive connected');
+        processBackgroundQueue();
+      } catch (err) {
+        document.getElementById('oauthStatusMsg').textContent = `❌ ${err.message}`;
+      }
+    });
+
+    // Backup / Restore JSON
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ folders: state.folders, oauthClientId: state.oauthClientId }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'drivechat-backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById('importJsonBtn').addEventListener('click', () => {
+      document.getElementById('importJsonInput').click();
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (Array.isArray(parsed.folders) && parsed.folders.length) {
+          state.folders = parsed.folders;
+          state.activeFolderId = parsed.folders[0].id;
+        }
+        if (typeof parsed.oauthClientId === 'string') state.oauthClientId = parsed.oauthClientId;
+        persist();
+        renderAll();
+        toast('Backup restored');
+      } catch {
+        toast('Invalid backup JSON');
+      }
+      e.target.value = '';
+    });
+
+    // Boot
+    renderAll();
+
+    // --- PWA Service Worker & Android Share Target Boot ---
+    async function consumeIncomingPwaShare() {
+      try {
+        const db = await new Promise((resolve, reject) => {
+          const req = indexedDB.open('drivechat_share_db', 1);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('incoming_share')) {
+              d.createObjectStore('incoming_share', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        const rec = await new Promise((resolve, reject) => {
+          const tx = db.transaction('incoming_share', 'readonly');
+          const req = tx.objectStore('incoming_share').get('latest');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+        if (!rec) return;
+
+        // Clear after reading
+        await new Promise((resolve) => {
+          const tx = db.transaction('incoming_share', 'readwrite');
+          tx.objectStore('incoming_share').delete('latest');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+
+        const files = (rec.files || []).map((f) => {
+          const blob = new Blob([f.buffer], { type: f.type || 'application/octet-stream' });
+          blob.name = f.name;
+          return blob;
+        });
+
+        if (rec.text || files.length > 0) {
+          state.mobileViewingChat = false;
+          state.incomingShare = { text: rec.text || '', files };
+          renderAll();
+          toast('Tap any folder-chat to drop & upload!');
+        }
+      } catch (err) {
+        console.warn('Could not read incoming PWA share:', err);
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    }
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('shared')) {
+      consumeIncomingPwaShare();
+      window.history.replaceState({}, '', './index.html');
+    } else if (urlParams.has('share_error')) {
+      toast('Could not read shared WhatsApp item');
+      window.history.replaceState({}, '', './index.html');
+    }
+
+  </script>
+</body>
+</html>
