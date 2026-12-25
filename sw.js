@@ -1,7 +1,6 @@
-const CACHE_NAME = 'drivechat-pwa-v5';
+const CACHE_NAME = 'drivechat-pwa-v6';
 const APP_SHELL = [
   './',
-  './index.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -88,10 +87,10 @@ self.addEventListener('fetch', (event) => {
           if (combinedText || files.length > 0) {
             await saveSharePayload(combinedText, files);
           }
-          return Response.redirect('./index.html?shared=1', 303);
+          return Response.redirect('./?shared=1', 303);
         } catch (err) {
           console.error('DriveChat v2 share-target error:', err);
-          return Response.redirect('./index.html?share_error=1', 303);
+          return Response.redirect('./?share_error=1', 303);
         }
       })()
     );

@@ -527,7 +527,7 @@
         showToast(`Added ${added} item${added > 1 ? 's' : ''} from WhatsApp`);
       }
       if (window.location.search.includes('shared=')) {
-        history.replaceState({}, '', './index.html');
+        history.replaceState({}, '', './');
       }
     } catch (err) {
       console.error('Share ingest error:', err);

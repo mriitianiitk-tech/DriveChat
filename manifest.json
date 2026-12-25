@@ -2,7 +2,7 @@
   "name": "DriveChat v2 \u2014 WhatsApp to Gemini PDF",
   "short_name": "DriveChat",
   "description": "Local-only staging inbox that bundles WhatsApp messages, images, PDFs, and audio into a single PDF ready for one-tap sharing to Gemini.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
