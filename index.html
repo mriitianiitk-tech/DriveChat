@@ -7,9 +7,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <title>DriveChat — Chat-Style WhatsApp to Google Drive</title>
+  <title>DriveChat v2 — WhatsApp to Gemini PDF</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body {
@@ -21,10 +21,9 @@
       background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
       background-size: 18px 18px;
     }
-    .dark-wallpaper {
+    .dark .chat-wallpaper {
       background-color: #0b141a;
       background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-      background-size: 18px 18px;
     }
     .bubble-out {
       background: #d9fdd3;
@@ -32,1211 +31,1476 @@
       border-radius: 12px 2px 12px 12px;
       box-shadow: 0 1px 1px rgba(11, 20, 26, 0.12);
     }
-    .drag-overlay {
-      backdrop-filter: blur(4px);
+    .dark .bubble-out {
+      background: #005c4b;
+      color: #e9edef;
     }
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.3); border-radius: 999px; }
+    .bubble-bundled {
+      opacity: 0.72;
+    }
+    @keyframes replyFlash {
+      0%, 100% { box-shadow: 0 1px 1px rgba(11, 20, 26, 0.12); }
+      25%, 65% { box-shadow: 0 0 0 3px #00a884, 0 4px 12px rgba(0, 168, 132, 0.25); }
+    }
+    .reply-highlight {
+      animation: replyFlash 1.4s ease;
+    }
+    .reply-quote {
+      border-left: 3px solid #00a884;
+      background: rgba(11, 20, 26, 0.06);
+    }
+    .dark .reply-quote {
+      border-left-color: #25d366;
+      background: rgba(0, 0, 0, 0.28);
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 h-dvh overflow-hidden flex flex-col">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-dvh overflow-hidden flex flex-col">
 
-  <!-- Main Responsive Split Shell -->
-  <div class="flex flex-1 min-h-0 max-w-6xl w-full mx-auto bg-white shadow-xl md:my-3 md:rounded-2xl overflow-hidden border border-slate-200">
+  <div class="flex flex-col flex-1 min-h-0 max-w-2xl w-full mx-auto bg-white dark:bg-slate-900 shadow-xl md:my-2 md:rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
 
-    <!-- LEFT PANE: FOLDER CHAT LIST -->
-    <aside id="sidebarPane" class="w-full md:w-80 lg:w-96 flex flex-col border-r border-slate-200 bg-white shrink-0">
-      <!-- Top Header -->
-      <header class="bg-[#075e54] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-full bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center font-bold text-sm shrink-0">
-            DC
-          </div>
-          <div class="min-w-0">
-            <h1 class="font-bold text-base leading-tight truncate">DriveChat</h1>
-            <p id="modeSubtext" class="text-[11px] text-emerald-100 truncate">Demo Mode · Tap ⚙️ to connect Drive</p>
-          </div>
+    <!-- TOP HEADER -->
+    <header class="bg-[#075e54] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-full bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center font-bold text-sm shrink-0">
+          DC
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="simulateShareBtn" title="Simulate WhatsApp Share" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-medium transition">
-            Share Test
-          </button>
-          <button id="openSettingsBtn" title="Drive Settings" class="p-2 rounded-lg hover:bg-white/15 transition" aria-label="Settings">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- Incoming Share Banner (when files/text are waiting to be dropped into a chat) -->
-      <div id="incomingShareBar" class="hidden bg-amber-50 border-b border-amber-200 px-3.5 py-2.5">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-amber-900">📥 Shared from WhatsApp</div>
-            <div id="incomingShareSummary" class="text-xs text-amber-800 truncate mt-0.5">Tap any folder-chat below to drop & upload</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-base leading-tight truncate">DriveChat v2</h1>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-400/20 text-emerald-100 font-semibold">LOCAL PDF</span>
           </div>
-          <button id="cancelIncomingShareBtn" class="text-xs font-semibold text-amber-700 hover:text-amber-900 px-2 py-0.5 rounded bg-amber-200/60 shrink-0">Cancel</button>
+          <p id="queueStats" class="text-[11px] text-emerald-100 truncate">0 new items · Local only</p>
         </div>
       </div>
 
-      <!-- Search + Add Folder -->
-      <div class="p-2.5 border-b border-slate-100 flex items-center gap-2 bg-slate-50/70">
-        <div class="relative flex-1">
-          <input id="chatSearchInput" type="text" placeholder="Search folder chats..." class="w-full pl-8 pr-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600" />
-          <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
-        </div>
-        <button id="addFolderBtn" class="px-3 py-1.5 rounded-lg bg-[#075e54] hover:bg-[#064e46] text-white text-xs font-semibold shrink-0 transition">
-          + Folder
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="toggleSelectBtn" title="Select specific items" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">
+          Select
+        </button>
+        <button id="openSettingsBtn" title="Settings & Audio Transcription" class="p-2 rounded-lg hover:bg-white/15 transition" aria-label="Settings">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
         </button>
       </div>
+    </header>
 
-      <!-- Background Queue Summary Pill -->
-      <div id="globalQueueBar" class="hidden px-3.5 py-1.5 bg-emerald-50 border-b border-emerald-100 text-xs text-emerald-800 flex items-center justify-between">
-        <span id="globalQueueText">Uploading in background...</span>
-        <button id="retryAllBtn" class="hidden font-semibold underline text-emerald-900">Retry Failed</button>
+    <!-- PRIMARY ONE-TAP ACTION BAR -->
+    <div class="bg-emerald-50 dark:bg-slate-800/90 border-b border-emerald-200/80 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+      <button id="bundleShareBtn" class="flex-1 bg-[#00a884] hover:bg-[#029172] active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm py-2 px-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+        </svg>
+        <span id="bundleBtnLabel">Bundle &amp; Share to Gemini</span>
+      </button>
+      <button id="clearMenuBtn" title="Clear items" class="px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium shrink-0 transition">
+        Clear
+      </button>
+    </div>
+
+    <!-- SELECTION MODE BAR -->
+    <div id="selectBar" class="hidden bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-3 py-1.5 flex items-center justify-between text-xs shrink-0">
+      <span id="selectCountLabel" class="font-semibold text-amber-900 dark:text-amber-200">0 selected</span>
+      <div class="flex items-center gap-2">
+        <button id="selectUnbundledBtn" class="text-emerald-700 dark:text-emerald-300 font-semibold hover:underline">New only</button>
+        <button id="selectAllBtn" class="text-emerald-700 dark:text-emerald-300 font-semibold hover:underline">All</button>
+        <button id="deleteSelectedBtn" class="text-rose-600 dark:text-rose-400 font-semibold hover:underline">Delete</button>
       </div>
+    </div>
 
-      <!-- Folder Chat List -->
-      <div id="chatList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
-    </aside>
-
-    <!-- RIGHT PANE: ACTIVE FOLDER CHAT -->
-    <section id="chatPane" class="hidden md:flex flex-1 flex-col min-w-0 relative chat-wallpaper">
-      <!-- Chat Header -->
-      <header class="bg-[#075e54] text-white px-3 py-2.5 flex items-center justify-between gap-2 shrink-0 shadow-sm">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <button id="mobileBackBtn" class="md:hidden p-1.5 -ml-1 rounded-lg hover:bg-white/15" aria-label="Back to chats">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-          </button>
-          <div id="activeChatAvatar" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center text-lg shrink-0">📁</div>
-          <div class="min-w-0">
-            <h2 id="activeChatTitle" class="font-bold text-sm sm:text-base leading-tight truncate">Select a Folder Chat</h2>
-            <p id="activeChatSub" class="text-[11px] text-emerald-100 truncate">Drop messages or files — auto-uploads in background</p>
-          </div>
+    <!-- POST-BUNDLE / AUDIO HANDOFF DRAWER -->
+    <div id="postBundleBar" class="hidden bg-indigo-50 dark:bg-indigo-950/60 border-b border-indigo-200 dark:border-indigo-800 px-3 py-2.5 space-y-2 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="postBundleTitle" class="text-xs font-bold text-indigo-950 dark:text-indigo-100 truncate">Consolidated PDF Ready</div>
+          <div id="postBundleSub" class="text-[11px] text-indigo-700 dark:text-indigo-300 truncate">Tap below to re-share PDF, download, or send audio clips</div>
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="viewLogBtn" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-medium transition">
-            Chat Log.txt
-          </button>
-          <button id="editActiveFolderBtn" class="p-2 rounded-lg hover:bg-white/15 transition" title="Folder Info & Edit" aria-label="Edit folder">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- Drag & Drop Overlay -->
-      <div id="dragOverlay" class="hidden absolute inset-0 z-30 bg-emerald-900/70 drag-overlay flex items-center justify-center p-6 pointer-events-none">
-        <div class="bg-white rounded-2xl p-6 text-center max-w-xs shadow-2xl border-2 border-dashed border-emerald-500">
-          <div class="text-4xl mb-2">📂</div>
-          <div class="font-bold text-slate-900">Drop files to upload</div>
-          <p class="text-xs text-slate-600 mt-1">PDF, Office docs, images, audio &amp; ZIPs upload automatically in the background.</p>
-        </div>
+        <button id="closePostBundleBtn" class="text-xs px-2 py-0.5 rounded bg-indigo-200/70 dark:bg-indigo-800 text-indigo-900 dark:text-indigo-100 font-semibold shrink-0">Done</button>
       </div>
+      <div class="flex flex-wrap gap-1.5" id="postBundleActions"></div>
+    </div>
 
-      <!-- Messages Timeline -->
-      <div id="messagesContainer" class="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-2.5"></div>
+    <!-- CHAT STREAM -->
+    <main id="chatStream" class="flex-1 overflow-y-auto chat-wallpaper px-3 py-3 space-y-2.5">
+      <!-- Populated dynamically -->
+    </main>
 
-      <!-- Composer Bar -->
-      <footer class="bg-[#f0f2f5] border-t border-slate-200 px-2.5 py-2 flex items-end gap-2 shrink-0">
-        <input id="filePickerInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,image/*,audio/*,application/pdf" class="hidden" />
-        <button id="attachBtn" class="p-2.5 rounded-full text-slate-600 hover:bg-slate-200/80 transition shrink-0" title="Attach files (PDF, Docs, Images, Audio, ZIP)" aria-label="Attach files">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-        </button>
-        <div class="flex-1 bg-white rounded-2xl border border-slate-200 px-3.5 py-2 focus-within:border-emerald-600 transition">
-          <textarea id="msgInput" rows="1" placeholder="Paste message or drop files here..." class="w-full resize-none text-sm bg-transparent focus:outline-none max-h-28 leading-snug"></textarea>
+    <!-- REPLY PREVIEW BAR (WHATSAPP-STYLE) -->
+    <div id="replyPreviewBar" class="hidden bg-[#f0f2f5] dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 pt-2 pb-1 shrink-0">
+      <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 border-l-4 border-[#00a884] shadow-xs">
+        <div class="min-w-0 flex-1">
+          <div id="replyPreviewTitle" class="text-[11px] font-bold text-[#008069] dark:text-emerald-400 truncate">Replying to Message</div>
+          <div id="replyPreviewSnippet" class="text-xs text-slate-600 dark:text-slate-300 truncate"></div>
         </div>
-        <button id="sendBtn" class="p-2.5 rounded-full bg-[#00a884] hover:bg-[#008f70] text-white shadow-sm transition shrink-0" aria-label="Send">
-          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-        </button>
-      </footer>
-    </section>
+        <button id="cancelReplyBtn" type="button" title="Cancel reply" class="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-base font-bold shrink-0">&times;</button>
+      </div>
+    </div>
+
+    <!-- COMPOSER BAR -->
+    <footer class="bg-[#f0f2f5] dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-2.5 py-2 flex items-end gap-2 shrink-0">
+      <input id="fileInput" type="file" multiple accept=".pdf,image/*,audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.amr,.txt" class="hidden" />
+      <button id="attachBtn" title="Attach PDF, Image, or Audio" class="p-2.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 shrink-0 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+        </svg>
+      </button>
+      <textarea id="msgInput" rows="1" placeholder="Paste WhatsApp message or share files here..." class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2 text-sm resize-none max-h-32 focus:outline-none focus:border-emerald-600"></textarea>
+      <button id="sendBtn" title="Add to queue" class="p-2.5 rounded-full bg-[#00a884] hover:bg-[#029172] text-white shrink-0 shadow-sm transition">
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+        </svg>
+      </button>
+    </footer>
   </div>
 
-  <!-- MODAL: ADD / EDIT FOLDER CHAT -->
-  <div id="folderModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <h3 id="folderModalTitle" class="font-bold text-base">New Google Drive Folder Chat</h3>
-        <button data-close-modal="folderModal" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+  <!-- PROGRESS OVERLAY -->
+  <div id="progressModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-3 border border-slate-200 dark:border-slate-700">
+      <div class="flex items-center gap-3">
+        <div class="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+        <div class="font-bold text-sm" id="progressTitle">Building Consolidated PDF...</div>
       </div>
-      <form id="folderForm" class="space-y-3">
-        <input type="hidden" id="editFolderIdInternal" value="" />
-        <div class="grid grid-cols-4 gap-2.5">
+      <p class="text-xs text-slate-600 dark:text-slate-300" id="progressDetail">Preparing items...</p>
+      <div class="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+        <div id="progressBar" class="bg-emerald-600 h-2 transition-all duration-200" style="width: 10%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base">DriveChat v2 Settings</h2>
+        <button id="closeSettingsBtn" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">&times;</button>
+      </div>
+
+      <!-- Dark Mode -->
+      <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+        <div>
+          <div class="text-sm font-semibold">Dark Mode</div>
+          <div class="text-xs text-slate-500">Easier on the eyes at night</div>
+        </div>
+        <input id="darkModeToggle" type="checkbox" class="w-5 h-5 accent-emerald-600 cursor-pointer" />
+      </div>
+
+      <!-- Optional Audio Transcription (Option #2 Toggle) -->
+      <div class="space-y-2.5 py-1">
+        <div class="flex items-start justify-between gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Icon</label>
-            <input id="fEmoji" type="text" value="📁" maxlength="4" class="w-full px-3 py-2 text-center border border-slate-200 rounded-xl text-base bg-slate-50" />
+            <div class="text-sm font-semibold">Auto-Transcribe Audio Into PDF</div>
+            <div class="text-xs text-slate-500 mt-0.5">
+              Optional: When ON, voice notes (.opus/.ogg/.m4a/.mp3) are transcribed using your Gemini API key and printed directly inside the consolidated PDF. When OFF (default), DriveChat stays 100% offline and shares audio clips alongside the PDF.
+            </div>
           </div>
-          <div class="col-span-3">
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Chat / Folder Name</label>
-            <input id="fName" type="text" required placeholder="e.g. Official Letters, Tax 2026" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600" />
-          </div>
+          <input id="transcribeToggle" type="checkbox" class="w-5 h-5 accent-emerald-600 cursor-pointer mt-0.5 shrink-0" />
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Google Drive Folder Link or ID</label>
-          <input id="fDriveId" type="text" required placeholder="https://drive.google.com/drive/folders/... or ID" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600" />
-          <p class="text-[11px] text-slate-500 mt-1">Text messages dropped in this chat append to <strong>Chat Log.txt</strong> inside this folder.</p>
-        </div>
-        <div class="flex items-center justify-between pt-2 gap-2">
-          <button type="button" id="deleteFolderBtn" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100">Delete Chat</button>
-          <div class="flex gap-2 ml-auto">
-            <button type="button" data-close-modal="folderModal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Cancel</button>
-            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#075e54] text-white hover:bg-[#064e46]">Save Chat</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
 
-  <!-- MODAL: SETTINGS (DIRECT DRIVE API OAUTH) -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="font-bold text-base">Google Drive OAuth Settings</h3>
-        <button data-close-modal="settingsModal" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+        <div id="apiKeyBox" class="hidden space-y-2 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Gemini API Key (stored locally on this device)</label>
+          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:border-emerald-600" />
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 pt-1">Model</label>
+          <select id="geminiModelSelect" class="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+          <p class="text-[11px] text-slate-500">Get a free key at aistudio.google.com. Audio is sent directly from your phone to Google AI Studio only when bundling.</p>
+        </div>
       </div>
-      <div class="space-y-3 text-sm">
-        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
-          <strong>Direct Drive API OAuth 2.0:</strong> Uses multipart upload for files ≤ 5 MB and <strong>resumable upload</strong> for large files (&gt; 40 MB+). Without a Client ID, the preview runs in safe <strong>Demo Mode</strong> so you can test the chat UX.
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Google Cloud OAuth Client ID</label>
-          <input id="oauthClientIdInput" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600" />
-        </div>
-        <div class="flex gap-2">
-          <button id="saveOauthBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#075e54] text-white hover:bg-[#064e46]">Save Client ID</button>
-          <button id="connectDriveBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-100 text-emerald-900 hover:bg-emerald-200">Authorize Drive</button>
-        </div>
-        <div id="oauthStatusMsg" class="text-xs text-slate-600"></div>
 
-        <hr class="border-slate-200 my-2" />
-
+      <!-- PDF Options -->
+      <div class="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
         <div>
-          <div class="text-xs font-semibold text-slate-700 mb-1.5">Backup / Restore Folder Chats</div>
-          <div class="flex gap-2">
-            <button id="exportJsonBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Export JSON</button>
-            <button id="importJsonBtn" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Import JSON</button>
-            <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
-          </div>
+          <div class="text-sm font-semibold">Include Batch Index Page</div>
+          <div class="text-xs text-slate-500">Adds Page 1 listing all items, timestamps &amp; page ranges</div>
         </div>
+        <input id="includeIndexToggle" type="checkbox" class="w-5 h-5 accent-emerald-600 cursor-pointer" checked />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="saveSettingsBtn" class="px-4 py-2 rounded-xl bg-[#00a884] hover:bg-[#029172] text-white text-sm font-semibold transition">Save Settings</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: CHAT LOG.TXT PREVIEW -->
-  <div id="logModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl flex flex-col max-h-[82dvh]">
-      <div class="flex items-center justify-between mb-2">
-        <div>
-          <h3 id="logModalTitle" class="font-bold text-base">Chat Log.txt</h3>
-          <p class="text-[11px] text-slate-500">Auto-appended text log stored inside this Google Drive folder</p>
-        </div>
-        <button data-close-modal="logModal" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
-      </div>
-      <pre id="logModalContent" class="flex-1 overflow-auto bg-slate-900 text-emerald-300 text-xs p-3.5 rounded-xl whitespace-pre-wrap font-mono leading-relaxed"></pre>
-      <div class="flex justify-end gap-2 mt-3">
-        <button id="copyLogBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Copy Log</button>
-        <button data-close-modal="logModal" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#075e54] text-white">Close</button>
-      </div>
+  <!-- CLEAR OPTIONS MODAL -->
+  <div id="clearModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-xs w-full p-4 space-y-2.5 border border-slate-200 dark:border-slate-700">
+      <h3 class="font-bold text-sm">Clear Local Queue</h3>
+      <p class="text-xs text-slate-500">Choose what to remove from this device:</p>
+      <button id="clearBundledBtn" class="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-left">
+        Clear already-bundled items only
+      </button>
+      <button id="clearAllBtn" class="w-full py-2 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 text-xs font-semibold text-left">
+        Clear entire queue (everything)
+      </button>
+      <button id="cancelClearBtn" class="w-full py-1.5 text-xs text-slate-500 font-medium">Cancel</button>
     </div>
   </div>
 
   <!-- TOAST -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center"></div>
 
-  <script>
-    // --- Safe Storage Wrappers ---
-    const LS_KEY = 'drivechat_state_v1';
-    function readStore() {
-      try {
-        const raw = localStorage.getItem(LS_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch {
-        return null;
-      }
+<script>
+(() => {
+  'use strict';
+
+  // ---------- CONSTANTS & STATE ----------
+  const APP_DB_NAME = 'drivechat_v2_db';
+  const APP_STORE = 'items';
+  const SHARE_DB_NAME = 'drivechat_share_db';
+  const SHARE_STORE = 'incoming_share';
+  const SETTINGS_KEY = 'drivechat_v2_settings';
+
+  let items = [];
+  let selectMode = false;
+  let selectedIds = new Set();
+  let lastBundle = null; // { pdfFile, audioFiles }
+  let objectUrls = [];
+  let replyTarget = null; // { id, kind, label, snippet, name, createdAt }
+
+  const defaultSettings = {
+    darkMode: false,
+    transcribeAudio: false,
+    geminiApiKey: '',
+    geminiModel: 'gemini-2.5-flash',
+    includeIndex: true
+  };
+  let settings = loadSettings();
+
+  // ---------- DOM REFS ----------
+  const chatStream = document.getElementById('chatStream');
+  const queueStats = document.getElementById('queueStats');
+  const bundleShareBtn = document.getElementById('bundleShareBtn');
+  const bundleBtnLabel = document.getElementById('bundleBtnLabel');
+  const toggleSelectBtn = document.getElementById('toggleSelectBtn');
+  const selectBar = document.getElementById('selectBar');
+  const selectCountLabel = document.getElementById('selectCountLabel');
+  const postBundleBar = document.getElementById('postBundleBar');
+  const postBundleTitle = document.getElementById('postBundleTitle');
+  const postBundleSub = document.getElementById('postBundleSub');
+  const postBundleActions = document.getElementById('postBundleActions');
+  const msgInput = document.getElementById('msgInput');
+  const fileInput = document.getElementById('fileInput');
+  const replyPreviewBar = document.getElementById('replyPreviewBar');
+  const replyPreviewTitle = document.getElementById('replyPreviewTitle');
+  const replyPreviewSnippet = document.getElementById('replyPreviewSnippet');
+  const cancelReplyBtn = document.getElementById('cancelReplyBtn');
+  const progressModal = document.getElementById('progressModal');
+  const progressTitle = document.getElementById('progressTitle');
+  const progressDetail = document.getElementById('progressDetail');
+  const progressBar = document.getElementById('progressBar');
+  const settingsModal = document.getElementById('settingsModal');
+  const clearModal = document.getElementById('clearModal');
+  const toastEl = document.getElementById('toast');
+
+  // ---------- UTILITIES ----------
+  function loadSettings() {
+    try {
+      return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    } catch {
+      return { ...defaultSettings };
     }
-    function writeStore(obj) {
-      try {
-        localStorage.setItem(LS_KEY, JSON.stringify(obj));
-      } catch {}
+  }
+  function saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    applyTheme();
+  }
+  function applyTheme() {
+    document.documentElement.classList.toggle('dark', !!settings.darkMode);
+  }
+  let toastTimer = null;
+  function showToast(msg, ms = 3000) {
+    toastEl.textContent = msg;
+    toastEl.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
+  }
+  function fmtBytes(b) {
+    if (!b || b < 1024) return `${b || 0} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  function fmtDateTime(ts) {
+    const d = new Date(ts);
+    return d.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function escHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function detectKind(name, mime) {
+    const m = (mime || '').toLowerCase();
+    const n = (name || '').toLowerCase();
+    if (m === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
+    if (m.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/.test(n)) return 'image';
+    if (m.startsWith('audio/') || /\.(opus|ogg|m4a|mp3|wav|aac|amr)$/.test(n)) return 'audio';
+    if (m === 'text/plain' || n.endsWith('.txt')) return 'txt';
+    return 'other';
+  }
+  function inferAudioMime(name, mime) {
+    if (mime && mime.startsWith('audio/') && mime !== 'audio/octet-stream') return mime;
+    const n = (name || '').toLowerCase();
+    if (n.endsWith('.opus') || n.endsWith('.ogg')) return 'audio/ogg';
+    if (n.endsWith('.m4a')) return 'audio/mp4';
+    if (n.endsWith('.mp3')) return 'audio/mpeg';
+    if (n.endsWith('.wav')) return 'audio/wav';
+    if (n.endsWith('.aac')) return 'audio/aac';
+    return 'audio/ogg';
+  }
+
+  // ---------- REPLY HELPERS ----------
+  function kindLabel(kind) {
+    switch (kind) {
+      case 'text': return 'Message';
+      case 'pdf': return 'PDF';
+      case 'image': return 'Image';
+      case 'audio': return 'Audio';
+      case 'txt': return 'Text File';
+      default: return 'Document';
     }
-
-    // --- Initial State ---
-    const defaultFolders = [
-      {
-        id: 'chat_official',
-        emoji: '🏛️',
-        name: 'Official Letters',
-        driveFolderId: '1DemoOfficialFolderID',
-        messages: [
-          {
-            id: 'm1',
-            kind: 'file',
-            fileName: 'Railway_Circular_2026_12.pdf',
-            fileSize: 1482000,
-            mimeType: 'application/pdf',
-            timestamp: Date.now() - 3600 * 1000 * 5,
-            status: 'uploaded',
-            progress: 100,
-            driveUrl: 'https://drive.google.com'
-          },
-          {
-            id: 'm2',
-            kind: 'text',
-            text: 'Follow up with HQ regarding inspection schedule on Friday.',
-            timestamp: Date.now() - 3600 * 1000 * 2,
-            status: 'uploaded',
-            progress: 100,
-            driveUrl: 'https://drive.google.com'
-          }
-        ]
-      },
-      {
-        id: 'chat_receipts',
-        emoji: '🧾',
-        name: 'Bills & Receipts',
-        driveFolderId: '1DemoReceiptsFolderID',
-        messages: [
-          {
-            id: 'm3',
-            kind: 'file',
-            fileName: 'Broadband_Invoice_Dec.pdf',
-            fileSize: 412000,
-            mimeType: 'application/pdf',
-            timestamp: Date.now() - 3600 * 1000 * 26,
-            status: 'uploaded',
-            progress: 100,
-            driveUrl: 'https://drive.google.com'
-          }
-        ]
-      },
-      {
-        id: 'chat_reading',
-        emoji: '📚',
-        name: 'Reading & Notes',
-        driveFolderId: '1DemoReadingFolderID',
-        messages: []
-      },
-      {
-        id: 'chat_media',
-        emoji: '🎙️',
-        name: 'Voice Notes & Media',
-        driveFolderId: '1DemoMediaFolderID',
-        messages: []
-      }
-    ];
-
-    const saved = readStore();
-    const state = {
-      folders: (saved && Array.isArray(saved.folders) && saved.folders.length) ? saved.folders : defaultFolders,
-      activeFolderId: (saved && saved.activeFolderId) ? saved.activeFolderId : 'chat_official',
-      oauthClientId: (saved && saved.oauthClientId) ? saved.oauthClientId : '',
-      searchQuery: '',
-      incomingShare: null, // { text, files: [{ name, size, type, fileObj }] }
-      mobileViewingChat: false
+  }
+  function kindIcon(kind) {
+    switch (kind) {
+      case 'text': return '💬';
+      case 'pdf': return '📄';
+      case 'image': return '🖼️';
+      case 'audio': return '🎙️';
+      case 'txt': return '📝';
+      default: return '📎';
+    }
+  }
+  function buildReplySnapshot(item) {
+    const label = kindLabel(item.kind);
+    const snippet = item.kind === 'text'
+      ? item.text.replace(/\s+/g, ' ').trim().slice(0, 120)
+      : (item.name || label);
+    return {
+      id: item.id,
+      kind: item.kind,
+      label,
+      name: item.name || null,
+      snippet,
+      createdAt: item.createdAt
     };
-
-    // In-memory File objects for active upload queue (keyed by message id)
-    const pendingBlobs = new Map();
-    let oauthToken = '';
-    let oauthExpiry = 0;
-    let queueRunning = false;
-
-    function persist() {
-      writeStore({
-        folders: state.folders,
-        activeFolderId: state.activeFolderId,
-        oauthClientId: state.oauthClientId
-      });
+  }
+  function formatReplySummary(replyTo, idToNum = null) {
+    if (!replyTo) return '';
+    const refNum = idToNum && idToNum.has(replyTo.id) ? `Item #${idToNum.get(replyTo.id)} · ` : '';
+    const time = replyTo.createdAt ? ` [${fmtTime(replyTo.createdAt)}]` : '';
+    const snip = (replyTo.snippet || replyTo.name || '').replace(/\s+/g, ' ').trim();
+    const shortSnip = snip.length > 90 ? `${snip.slice(0, 90)}…` : snip;
+    return `${refNum}${replyTo.label || kindLabel(replyTo.kind)}${time}: ${shortSnip}`;
+  }
+  function setReplyTarget(item) {
+    if (!item || item.kind === 'divider') return;
+    replyTarget = buildReplySnapshot(item);
+    replyPreviewTitle.textContent = `Replying to ${kindIcon(replyTarget.kind)} ${replyTarget.label} · ${fmtTime(replyTarget.createdAt)}`;
+    replyPreviewSnippet.textContent = replyTarget.snippet || replyTarget.label;
+    replyPreviewBar.classList.remove('hidden');
+    msgInput.focus();
+  }
+  function clearReplyTarget() {
+    replyTarget = null;
+    replyPreviewBar.classList.add('hidden');
+    replyPreviewSnippet.textContent = '';
+  }
+  function scrollToItem(id) {
+    const el = chatStream.querySelector(`[data-item-id="${CSS.escape(id)}"]`);
+    if (!el) {
+      showToast('Original item is no longer in this queue');
+      return;
     }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('reply-highlight');
+    void el.offsetWidth;
+    el.classList.add('reply-highlight');
+  }
 
-    // --- Helpers ---
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('opacity-0');
-      el.classList.add('opacity-100');
-      clearTimeout(el._t);
-      el._t = setTimeout(() => {
-        el.classList.remove('opacity-100');
-        el.classList.add('opacity-0');
-      }, 2600);
-    }
-
-    function fmtSize(bytes) {
-      if (!bytes) return '0 B';
-      const u = ['B', 'KB', 'MB', 'GB'];
-      const i = Math.min(u.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
-    }
-
-    function fmtTime(ts) {
-      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function fmtStamp(ts) {
-      const d = new Date(ts);
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-
-    function extractDriveId(raw) {
-      const s = (raw || '').trim();
-      const m1 = s.match(/\/folders\/([a-zA-Z0-9_-]+)/);
-      if (m1) return m1[1];
-      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (m2) return m2[1];
-      return s.replace(/[^a-zA-Z0-9_-]/g, '');
-    }
-
-    function fileBadge(name) {
-      const ext = (name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
-      const map = {
-        PDF: 'bg-red-600',
-        DOC: 'bg-blue-600', DOCX: 'bg-blue-600',
-        XLS: 'bg-emerald-600', XLSX: 'bg-emerald-600',
-        PPT: 'bg-orange-600', PPTX: 'bg-orange-600',
-        ZIP: 'bg-amber-600',
-        MP3: 'bg-purple-600', OGG: 'bg-purple-600', M4A: 'bg-purple-600', WAV: 'bg-purple-600',
-        JPG: 'bg-teal-600', JPEG: 'bg-teal-600', PNG: 'bg-teal-600', WEBP: 'bg-teal-600'
+  // ---------- INDEXEDDB (APP QUEUE) ----------
+  function openAppDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(APP_DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(APP_STORE)) {
+          db.createObjectStore(APP_STORE, { keyPath: 'id' });
+        }
       };
-      return { ext, cls: map[ext] || 'bg-slate-600' };
-    }
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function dbGetAll() {
+    const db = await openAppDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(APP_STORE, 'readonly');
+      const req = tx.objectStore(APP_STORE).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => a.createdAt - b.createdAt));
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function dbPut(item) {
+    const db = await openAppDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(APP_STORE, 'readwrite');
+      tx.objectStore(APP_STORE).put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function dbDelete(ids) {
+    const db = await openAppDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(APP_STORE, 'readwrite');
+      const store = tx.objectStore(APP_STORE);
+      ids.forEach((id) => store.delete(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
 
-    function getActiveFolder() {
-      return state.folders.find((f) => f.id === state.activeFolderId) || state.folders[0] || null;
-    }
-
-    function isLiveDriveReady() {
-      return Boolean(state.oauthClientId && oauthToken && Date.now() < oauthExpiry - 60000);
-    }
-
-    // --- Google Drive API OAuth 2.0 ---
-    function requestOAuthToken() {
-      return new Promise((resolve, reject) => {
-        if (!state.oauthClientId) return reject(new Error('No OAuth Client ID configured'));
-        if (oauthToken && Date.now() < oauthExpiry - 60000) return resolve(oauthToken);
-        if (!window.google || !google.accounts || !google.accounts.oauth2) {
-          return reject(new Error('Google Identity script not ready'));
+  // ---------- INGEST SHARES FROM SERVICE WORKER ----------
+  function openShareDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(SHARE_DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(SHARE_STORE)) {
+          db.createObjectStore(SHARE_STORE, { keyPath: 'id' });
         }
-        const client = google.accounts.oauth2.initTokenClient({
-          client_id: state.oauthClientId,
-          scope: 'https://www.googleapis.com/auth/drive',
-          callback: (resp) => {
-            if (resp.error) return reject(new Error(resp.error));
-            oauthToken = resp.access_token;
-            oauthExpiry = Date.now() + (resp.expires_in || 3600) * 1000;
-            updateModeHeader();
-            resolve(oauthToken);
-          }
-        });
-        client.requestAccessToken();
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function ingestPendingShares() {
+    try {
+      const db = await openShareDb();
+      const records = await new Promise((resolve, reject) => {
+        const tx = db.transaction(SHARE_STORE, 'readonly');
+        const req = tx.objectStore(SHARE_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
       });
-    }
+      if (!records.length) return;
 
-    async function liveAppendChatLog(folderId, messageText, timestamp) {
-      const token = oauthToken;
-      const entry = `[${fmtStamp(timestamp)}] ${messageText}\n`;
-      const q = encodeURIComponent(`name='Chat Log.txt' and '${folderId}' in parents and trashed=false`);
-      const listResp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,webViewLink)`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!listResp.ok) throw new Error(`Drive search failed (${listResp.status})`);
-      const listData = await listResp.json();
-      const existing = listData.files && listData.files[0];
-
-      if (existing) {
-        const readResp = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const oldText = readResp.ok ? await readResp.text() : '';
-        const combined = oldText ? `${oldText.replace(/\n*$/, '\n')}${entry}` : entry;
-        const patchResp = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&fields=id,webViewLink`, {
-          method: 'PATCH',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'text/plain; charset=UTF-8'
-          },
-          body: combined
-        });
-        if (!patchResp.ok) throw new Error(`Log update failed (${patchResp.status})`);
-        const updated = await patchResp.json();
-        return updated.webViewLink || `https://drive.google.com/file/d/${existing.id}/view`;
-      } else {
-        const meta = { name: 'Chat Log.txt', mimeType: 'text/plain', parents: [folderId] };
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
-        form.append('file', new Blob([entry], { type: 'text/plain' }), 'Chat Log.txt');
-        const createResp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: form
-        });
-        if (!createResp.ok) throw new Error(`Log create failed (${createResp.status})`);
-        const created = await createResp.json();
-        return created.webViewLink || `https://drive.google.com/file/d/${created.id}/view`;
-      }
-    }
-
-    async function liveUploadFile(folderId, fileObj, fileName, mimeType, onProgress) {
-      const token = oauthToken;
-      const useResumable = fileObj.size > 5 * 1024 * 1024;
-      if (!useResumable) {
-        const meta = { name: fileName, mimeType: mimeType || 'application/octet-stream', parents: [folderId] };
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
-        form.append('file', fileObj, fileName);
-        onProgress(40);
-        const resp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: form
-        });
-        if (!resp.ok) throw new Error(`Upload failed (${resp.status})`);
-        onProgress(100);
-        const data = await resp.json();
-        return data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`;
-      }
-
-      // Resumable upload for large files (> 5 MB, including > 40 MB)
-      const initResp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json; charset=UTF-8',
-          'X-Upload-Content-Type': mimeType || 'application/octet-stream',
-          'X-Upload-Content-Length': String(fileObj.size)
-        },
-        body: JSON.stringify({ name: fileName, parents: [folderId] })
-      });
-      if (!initResp.ok) throw new Error(`Resumable init failed (${initResp.status})`);
-      const uploadUrl = initResp.headers.get('Location');
-      if (!uploadUrl) throw new Error('Missing resumable upload URL');
-
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('PUT', uploadUrl);
-        xhr.setRequestHeader('Content-Type', mimeType || 'application/octet-stream');
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-        };
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            const data = JSON.parse(xhr.responseText || '{}');
-            resolve(data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`);
-          } else {
-            reject(new Error(`Resumable PUT failed (${xhr.status})`));
-          }
-        };
-        xhr.onerror = () => reject(new Error('Network error during upload'));
-        xhr.send(fileObj);
-      });
-    }
-
-    // --- Background Upload Queue Processor ("Drop and Forget") ---
-    async function processBackgroundQueue() {
-      if (queueRunning) return;
-      queueRunning = true;
-
-      try {
-        while (true) {
-          let nextTask = null;
-          for (const folder of state.folders) {
-            const msg = folder.messages.find((m) => m.status === 'queued');
-            if (msg) {
-              nextTask = { folder, msg };
-              break;
-            }
-          }
-          if (!nextTask) break;
-
-          const { folder, msg } = nextTask;
-          msg.status = 'uploading';
-          msg.progress = 10;
-          renderAll();
-
-          try {
-            if (isLiveDriveReady()) {
-              if (msg.kind === 'text') {
-                msg.progress = 50;
-                renderAll();
-                msg.driveUrl = await liveAppendChatLog(folder.driveFolderId, msg.text, msg.timestamp);
-              } else {
-                const blob = pendingBlobs.get(msg.id);
-                if (!blob) throw new Error('File buffer missing — re-attach');
-                msg.driveUrl = await liveUploadFile(
-                  folder.driveFolderId,
-                  blob,
-                  msg.fileName,
-                  msg.mimeType,
-                  (pct) => {
-                    msg.progress = pct;
-                    renderMessages();
-                  }
-                );
-                pendingBlobs.delete(msg.id);
-              }
-            } else {
-              // Realistic background upload simulation in Demo Mode
-              for (const pct of [30, 65, 92, 100]) {
-                await new Promise((r) => setTimeout(r, 260));
-                msg.progress = pct;
-                renderMessages();
-              }
-              msg.driveUrl = `https://drive.google.com/drive/folders/${encodeURIComponent(folder.driveFolderId)}`;
-              pendingBlobs.delete(msg.id);
-            }
-            msg.status = 'uploaded';
-            msg.progress = 100;
-            msg.error = '';
-          } catch (err) {
-            msg.status = 'failed';
-            msg.error = err.message || 'Upload failed';
-          }
-
-          persist();
-          renderAll();
+      let added = 0;
+      const baseNow = Date.now();
+      for (const rec of records.sort((a, b) => (a.receivedAt || 0) - (b.receivedAt || 0))) {
+        if (rec.text && rec.text.trim()) {
+          await addTextItem(rec.text.trim(), rec.receivedAt || baseNow + added);
+          added++;
         }
-      } finally {
-        queueRunning = false;
-        renderGlobalQueueBar();
-      }
-    }
-
-    // --- Enqueue Actions ---
-    function enqueueText(folderId, text) {
-      const folder = state.folders.find((f) => f.id === folderId);
-      if (!folder || !text.trim()) return;
-      folder.messages.push({
-        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        kind: 'text',
-        text: text.trim(),
-        timestamp: Date.now(),
-        status: 'queued',
-        progress: 0
-      });
-      persist();
-      renderAll();
-      processBackgroundQueue();
-    }
-
-    function enqueueFiles(folderId, fileList) {
-      const folder = state.folders.find((f) => f.id === folderId);
-      if (!folder || !fileList || fileList.length === 0) return;
-      Array.from(fileList).forEach((file, i) => {
-        const id = `file_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
-        if (file instanceof Blob) {
-          pendingBlobs.set(id, file);
+        for (const f of rec.files || []) {
+          await addFileBufferItem(f.name, f.type, f.buffer, (rec.receivedAt || baseNow) + added + 1);
+          added++;
         }
-        folder.messages.push({
-          id,
-          kind: 'file',
-          fileName: file.name || `WhatsApp_File_${i + 1}.pdf`,
-          fileSize: file.size || 0,
-          mimeType: file.type || 'application/octet-stream',
-          timestamp: Date.now() + i,
-          status: 'queued',
-          progress: 0
-        });
+      }
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(SHARE_STORE, 'readwrite');
+        tx.objectStore(SHARE_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
       });
-      persist();
-      renderAll();
-      processBackgroundQueue();
-    }
-
-    // --- Rendering ---
-    function updateModeHeader() {
-      const sub = document.getElementById('modeSubtext');
-      if (isLiveDriveReady()) {
-        sub.textContent = 'Live Google Drive API · Connected';
-      } else if (state.oauthClientId) {
-        sub.textContent = 'Client ID saved · Tap ⚙️ to Authorize';
-      } else {
-        sub.textContent = 'Demo Mode · Tap ⚙️ to connect Drive';
+      if (added > 0) {
+        await reloadItems();
+        showToast(`Added ${added} item${added > 1 ? 's' : ''} from WhatsApp`);
       }
-    }
-
-    function updateResponsivePanes() {
-      const sidebar = document.getElementById('sidebarPane');
-      const chat = document.getElementById('chatPane');
-      if (window.innerWidth < 768) {
-        sidebar.classList.toggle('hidden', state.mobileViewingChat);
-        chat.classList.toggle('hidden', !state.mobileViewingChat);
-        chat.classList.toggle('flex', state.mobileViewingChat);
-      } else {
-        sidebar.classList.remove('hidden');
-        chat.classList.remove('hidden');
-        chat.classList.add('flex');
+      if (window.location.search.includes('shared=')) {
+        history.replaceState({}, '', './index.html');
       }
+    } catch (err) {
+      console.error('Share ingest error:', err);
+    }
+  }
+
+  // ---------- ADD ITEMS ----------
+  async function addTextItem(text, createdAt = Date.now(), replyTo = null) {
+    const item = {
+      id: `txt_${createdAt}_${Math.random().toString(36).slice(2, 7)}`,
+      kind: 'text',
+      text,
+      size: new Blob([text]).size,
+      replyTo: replyTo || null,
+      createdAt,
+      bundledAt: null
+    };
+    await dbPut(item);
+  }
+  async function addFileBufferItem(name, type, buffer, createdAt = Date.now(), replyTo = null) {
+    const kind = detectKind(name, type);
+    const item = {
+      id: `file_${createdAt}_${Math.random().toString(36).slice(2, 7)}`,
+      kind,
+      name: name || `File_${createdAt}`,
+      mime: kind === 'audio' ? inferAudioMime(name, type) : (type || 'application/octet-stream'),
+      size: buffer.byteLength,
+      buffer,
+      transcript: null,
+      replyTo: replyTo || null,
+      createdAt,
+      bundledAt: null
+    };
+    await dbPut(item);
+  }
+  async function addDivider(label, createdAt = Date.now()) {
+    const item = {
+      id: `div_${createdAt}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'divider',
+      text: label,
+      createdAt,
+      bundledAt: createdAt
+    };
+    await dbPut(item);
+  }
+
+  // ---------- RENDER ----------
+  async function reloadItems() {
+    items = await dbGetAll();
+    render();
+  }
+
+  function getTargetItems() {
+    const realItems = items.filter((i) => i.kind !== 'divider');
+    if (selectMode) {
+      return realItems.filter((i) => selectedIds.has(i.id));
+    }
+    return realItems.filter((i) => !i.bundledAt);
+  }
+
+  function render() {
+    objectUrls.forEach((u) => URL.revokeObjectURL(u));
+    objectUrls = [];
+
+    const unbundled = items.filter((i) => i.kind !== 'divider' && !i.bundledAt);
+    const totalSize = unbundled.reduce((acc, i) => acc + (i.size || 0), 0);
+    queueStats.textContent = `${unbundled.length} new item${unbundled.length === 1 ? '' : 's'} · ${fmtBytes(totalSize)} · Local only`;
+
+    const targets = getTargetItems();
+    bundleShareBtn.disabled = targets.length === 0;
+    const audioCount = targets.filter((i) => i.kind === 'audio').length;
+    if (selectMode) {
+      bundleBtnLabel.textContent = targets.length
+        ? `Bundle ${targets.length} Selected & Share`
+        : 'Select items to bundle';
+      selectBar.classList.remove('hidden');
+      selectCountLabel.textContent = `${targets.length} selected`;
+      toggleSelectBtn.textContent = 'Done';
+    } else {
+      bundleBtnLabel.textContent = targets.length
+        ? `Bundle ${targets.length} New & Share${audioCount && !settings.transcribeAudio ? ` (+${audioCount} audio)` : ''}`
+        : 'Bundle & Share to Gemini';
+      selectBar.classList.add('hidden');
+      toggleSelectBtn.textContent = 'Select';
     }
 
-    function renderGlobalQueueBar() {
-      let pending = 0;
-      let failed = 0;
-      state.folders.forEach((f) => {
-        f.messages.forEach((m) => {
-          if (m.status === 'queued' || m.status === 'uploading') pending++;
-          if (m.status === 'failed') failed++;
+    if (items.length === 0) {
+      chatStream.innerHTML = `
+        <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 text-slate-600 dark:text-slate-400">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mb-3 text-2xl">📄</div>
+          <h2 class="font-bold text-sm text-slate-800 dark:text-slate-200">Your Local Gemini Staging Queue</h2>
+          <p class="text-xs mt-1.5 max-w-xs leading-relaxed">
+            Paste WhatsApp messages below or tap <b>Share → DriveChat</b> on PDFs, photos, and voice notes. When ready, tap <b>Bundle &amp; Share to Gemini</b> to merge everything into one PDF.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const item of items) {
+      if (item.kind === 'divider') {
+        const div = document.createElement('div');
+        div.className = 'flex justify-center my-2';
+        div.innerHTML = `<span class="text-[11px] font-medium px-3 py-1 rounded-full bg-white/85 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 shadow-xs border border-slate-200/70 dark:border-slate-700">${escHtml(item.text)}</span>`;
+        frag.appendChild(div);
+        continue;
+      }
+
+      const row = document.createElement('div');
+      row.className = 'flex items-start justify-end gap-2';
+
+      if (selectMode) {
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = selectedIds.has(item.id);
+        cb.className = 'mt-3 w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer';
+        cb.addEventListener('change', () => {
+          if (cb.checked) selectedIds.add(item.id);
+          else selectedIds.delete(item.id);
+          render();
         });
-      });
-      const bar = document.getElementById('globalQueueBar');
-      const text = document.getElementById('globalQueueText');
-      const retryBtn = document.getElementById('retryAllBtn');
-
-      if (pending === 0 && failed === 0) {
-        bar.classList.add('hidden');
-        return;
-      }
-      bar.classList.remove('hidden');
-      if (pending > 0) {
-        text.textContent = `⏫ Uploading ${pending} item${pending > 1 ? 's' : ''} in background...`;
-      } else {
-        text.textContent = `⚠️ ${failed} upload${failed > 1 ? 's' : ''} paused`;
-      }
-      retryBtn.classList.toggle('hidden', failed === 0);
-    }
-
-    function renderChatList() {
-      const container = document.getElementById('chatList');
-      const q = state.searchQuery.trim().toLowerCase();
-      const list = state.folders.filter((f) => f.name.toLowerCase().includes(q));
-
-      container.innerHTML = '';
-      if (list.length === 0) {
-        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">No folder chats match your search.</div>';
-        return;
+        row.appendChild(cb);
       }
 
-      list.forEach((folder) => {
-        const last = folder.messages[folder.messages.length - 1];
-        const pendingCount = folder.messages.filter((m) => m.status === 'queued' || m.status === 'uploading').length;
-        const isActive = folder.id === state.activeFolderId;
+      const bubble = document.createElement('div');
+      bubble.className = `bubble-out max-w-[88%] px-3 py-2 text-sm relative transition-transform duration-150 ${item.bundledAt ? 'bubble-bundled' : ''}`;
+      bubble.dataset.itemId = item.id;
 
-        const previewText = last
-          ? (last.kind === 'file' ? `📎 ${last.fileName}` : last.text)
-          : 'Tap to drop messages or files';
-        const timeText = last ? fmtTime(last.timestamp) : '';
+      let quoteHtml = '';
+      if (item.replyTo) {
+        const q = item.replyTo;
+        const qLabel = `${kindIcon(q.kind)} ${q.label || kindLabel(q.kind)}${q.createdAt ? ` · ${fmtTime(q.createdAt)}` : ''}`;
+        quoteHtml = `
+          <div data-jump="${escHtml(q.id)}" title="Jump to original message" class="reply-quote rounded-lg px-2 py-1 mb-1.5 cursor-pointer hover:opacity-90 transition">
+            <div class="text-[10.5px] font-bold text-[#008069] dark:text-emerald-300 truncate">${escHtml(qLabel)}</div>
+            <div class="text-[11.5px] opacity-80 truncate">${escHtml(q.snippet || q.name || '')}</div>
+          </div>
+        `;
+      }
 
-        const row = document.createElement('button');
-        row.className = `w-full text-left px-3.5 py-3 flex items-center gap-3 transition hover:bg-slate-50 ${
-          isActive ? 'bg-emerald-50/80' : ''
-        } ${state.incomingShare ? 'ring-1 ring-inset ring-amber-300 bg-amber-50/40 hover:bg-amber-100/50' : ''}`;
-
-        row.innerHTML = `
-          <div class="w-11 h-11 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xl shrink-0"></div>
-          <div class="min-w-0 flex-1">
+      let bodyHtml = '';
+      if (item.kind === 'text') {
+        bodyHtml = `<div class="whitespace-pre-wrap break-words leading-snug text-[13.5px]">${escHtml(item.text)}</div>`;
+      } else if (item.kind === 'image') {
+        const blob = new Blob([item.buffer], { type: item.mime });
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        bodyHtml = `
+          <img src="${url}" alt="${escHtml(item.name)}" class="rounded-lg max-h-56 w-auto object-contain bg-black/5 mb-1.5" />
+          <div class="text-[11px] font-medium opacity-80 truncate">${escHtml(item.name)} · ${fmtBytes(item.size)}</div>
+        `;
+      } else if (item.kind === 'pdf') {
+        bodyHtml = `
+          <div class="flex items-center gap-2.5 bg-white/60 dark:bg-black/20 rounded-lg p-2">
+            <div class="w-9 h-9 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xs shrink-0">PDF</div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${escHtml(item.name)}</div>
+              <div class="text-[11px] opacity-75">${fmtBytes(item.size)} · Will merge pages directly</div>
+            </div>
+          </div>
+        `;
+      } else if (item.kind === 'audio') {
+        const blob = new Blob([item.buffer], { type: item.mime });
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        const badge = item.transcript
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-700/15 text-emerald-900 dark:text-emerald-200 font-semibold">Transcribed ✓</span>`
+          : (settings.transcribeAudio && settings.geminiApiKey
+              ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600/15 text-indigo-800 dark:text-indigo-200 font-semibold">Auto-transcribe ON</span>`
+              : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-600/15 text-amber-900 dark:text-amber-200 font-semibold">Shares alongside PDF</span>`);
+        bodyHtml = `
+          <div class="space-y-1.5 min-w-[220px]">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-sm text-slate-900 truncate"></span>
-              <span class="text-[11px] text-slate-400 shrink-0"></span>
+              <div class="text-xs font-semibold truncate">🎙️ ${escHtml(item.name)}</div>
+              ${badge}
             </div>
-            <div class="flex items-center justify-between gap-2 mt-0.5">
-              <span class="text-xs text-slate-500 truncate"></span>
-              ${pendingCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shrink-0">${pendingCount}</span>` : ''}
+            <audio controls src="${url}" class="w-full h-8"></audio>
+            ${item.transcript ? `<div class="text-[11px] bg-white/60 dark:bg-black/25 rounded-lg p-2 whitespace-pre-wrap leading-snug"><b>Transcript:</b> ${escHtml(item.transcript)}</div>` : ''}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="flex items-center gap-2 bg-white/60 dark:bg-black/20 rounded-lg p-2">
+            <div class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px] shrink-0">FILE</div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${escHtml(item.name)}</div>
+              <div class="text-[11px] opacity-75">${fmtBytes(item.size)}</div>
             </div>
           </div>
         `;
-        row.querySelector('div:first-child').textContent = folder.emoji || '📁';
-        row.querySelector('.font-semibold').textContent = folder.name;
-        row.querySelector('.text-slate-400').textContent = timeText;
-        row.querySelector('.text-slate-500').textContent = state.incomingShare ? 'Tap to drop shared item here →' : previewText;
+      }
 
-        row.addEventListener('click', () => {
-          state.activeFolderId = folder.id;
-          state.mobileViewingChat = true;
-          persist();
+      bubble.innerHTML = `
+        ${quoteHtml}
+        ${bodyHtml}
+        <div class="flex items-center justify-end gap-2 mt-1 text-[10px] opacity-65">
+          <span>${fmtTime(item.createdAt)}</span>
+          ${item.bundledAt ? '<span title="Bundled">✓✓</span>' : '<span title="Pending">• New</span>'}
+          <button data-reply="${item.id}" type="button" title="Reply to this" class="hover:opacity-100 text-emerald-800 dark:text-emerald-300 p-0.5 rounded hover:bg-black/5 transition" aria-label="Reply">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v4M3 10l6-6m-6 6l6 6"/>
+            </svg>
+          </button>
+          <button data-del="${item.id}" type="button" title="Remove" class="hover:opacity-100 text-rose-700 dark:text-rose-300 font-bold pl-0.5">&times;</button>
+        </div>
+      `;
 
-          if (state.incomingShare) {
-            const payload = state.incomingShare;
-            state.incomingShare = null;
-            renderIncomingShareBar();
-            if (payload.text) enqueueText(folder.id, payload.text);
-            if (payload.files && payload.files.length) enqueueFiles(folder.id, payload.files);
-            toast(`Dropped into "${folder.name}" — uploading in background`);
+      const jumpEl = bubble.querySelector('[data-jump]');
+      if (jumpEl) {
+        jumpEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          scrollToItem(jumpEl.dataset.jump);
+        });
+      }
+
+      bubble.querySelector('[data-reply]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        setReplyTarget(item);
+      });
+
+      bubble.querySelector('[data-del]').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await dbDelete([item.id]);
+        selectedIds.delete(item.id);
+        if (replyTarget && replyTarget.id === item.id) clearReplyTarget();
+        await reloadItems();
+      });
+
+      // Touch swipe-right-to-reply (WhatsApp gesture)
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let swiping = false;
+      bubble.addEventListener('touchstart', (e) => {
+        if (selectMode || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        swiping = false;
+      }, { passive: true });
+      bubble.addEventListener('touchmove', (e) => {
+        if (selectMode || !touchStartX) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = Math.abs(e.touches[0].clientY - touchStartY);
+        if (dx > 12 && dy < 24) {
+          swiping = true;
+          bubble.style.transform = `translateX(${Math.min(dx, 68)}px)`;
+        }
+      }, { passive: true });
+      bubble.addEventListener('touchend', (e) => {
+        if (!touchStartX) return;
+        const dx = (e.changedTouches[0]?.clientX || 0) - touchStartX;
+        bubble.style.transform = '';
+        if (swiping && dx >= 56) setReplyTarget(item);
+        touchStartX = 0;
+        swiping = false;
+      }, { passive: true });
+
+      row.appendChild(bubble);
+      frag.appendChild(row);
+    }
+
+    chatStream.innerHTML = '';
+    chatStream.appendChild(frag);
+    chatStream.scrollTop = chatStream.scrollHeight;
+  }
+
+  // ---------- CANVAS UNICODE/HINDI TEXT RENDERER -> PNG PAGES ----------
+  // Renders arbitrary Unicode (English, Hindi/Devanagari, emojis) to crisp A4 PNGs
+  async function renderTextToPngPages(headerTitle, subMeta, bodyText, replyToText = null) {
+    const W = 1240; // A4 @ 150 DPI
+    const H = 1754;
+    const marginX = 84;
+    const marginTop = 80;
+    const marginBottom = 80;
+    const maxW = W - marginX * 2;
+    const lineHeight = 36;
+    const fontBody = '24px Inter, "Noto Sans Devanagari", system-ui, sans-serif';
+    const fontHeader = 'bold 26px Inter, "Noto Sans Devanagari", system-ui, sans-serif';
+    const fontMeta = '18px Inter, system-ui, sans-serif';
+    const fontQuote = '19px Inter, "Noto Sans Devanagari", system-ui, sans-serif';
+
+    const measureCanvas = document.createElement('canvas');
+    const mctx = measureCanvas.getContext('2d');
+    mctx.font = fontBody;
+
+    // Word-wrap respecting explicit newlines
+    const paragraphs = String(bodyText || '').replace(/\r\n/g, '\n').split('\n');
+    const wrapped = [];
+    for (const para of paragraphs) {
+      if (!para.trim()) {
+        wrapped.push('');
+        continue;
+      }
+      const words = para.split(/(\s+)/);
+      let line = '';
+      for (const word of words) {
+        const test = line + word;
+        if (mctx.measureText(test).width > maxW && line) {
+          wrapped.push(line.trimEnd());
+          line = word.trimStart();
+          // Break very long tokens (e.g. URLs)
+          while (mctx.measureText(line).width > maxW) {
+            let cut = line.length - 1;
+            while (cut > 1 && mctx.measureText(line.slice(0, cut)).width > maxW) cut--;
+            wrapped.push(line.slice(0, cut));
+            line = line.slice(cut);
+          }
+        } else {
+          line = test;
+        }
+      }
+      if (line) wrapped.push(line.trimEnd());
+    }
+
+    const quoteBoxHeight = replyToText ? 74 : 0;
+    const headerHeight = 96 + quoteBoxHeight;
+    const firstPageLines = Math.floor((H - marginTop - marginBottom - headerHeight) / lineHeight);
+    const nextPageLines = Math.floor((H - marginTop - marginBottom - 40) / lineHeight);
+
+    const pages = [];
+    let cursor = 0;
+    let pageIdx = 0;
+    while (cursor < wrapped.length || pageIdx === 0) {
+      const cap = pageIdx === 0 ? firstPageLines : nextPageLines;
+      const slice = wrapped.slice(cursor, cursor + cap);
+      cursor += slice.length;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      let y = marginTop;
+      if (pageIdx === 0) {
+        // Accent bar
+        ctx.fillStyle = '#075e54';
+        ctx.fillRect(marginX, y, 8, 62);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = fontHeader;
+        ctx.fillText(headerTitle, marginX + 24, y + 26);
+        ctx.fillStyle = '#64748b';
+        ctx.font = fontMeta;
+        ctx.fillText(subMeta, marginX + 24, y + 56);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(marginX, y + 78);
+        ctx.lineTo(W - marginX, y + 78);
+        ctx.stroke();
+        y += 96;
+
+        if (replyToText) {
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillRect(marginX, y, maxW, 56);
+          ctx.fillStyle = '#00a884';
+          ctx.fillRect(marginX, y, 6, 56);
+          ctx.fillStyle = '#006d5b';
+          ctx.font = 'bold 16px Inter, system-ui, sans-serif';
+          ctx.fillText('IN REPLY TO', marginX + 18, y + 20);
+          ctx.fillStyle = '#334155';
+          ctx.font = fontQuote;
+          let qText = replyToText;
+          while (qText.length > 5 && ctx.measureText(qText).width > maxW - 36) {
+            qText = qText.slice(0, -2);
+          }
+          if (qText !== replyToText) qText = qText.trimEnd() + '…';
+          ctx.fillText(qText, marginX + 18, y + 44);
+          y += quoteBoxHeight;
+        }
+        y += 16;
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.font = fontMeta;
+        ctx.fillText(`${headerTitle} (cont.)`, marginX, y + 18);
+        y += 52;
+      }
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = fontBody;
+      for (const ln of slice) {
+        ctx.fillText(ln, marginX, y);
+        y += lineHeight;
+      }
+
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+      pages.push(new Uint8Array(await blob.arrayBuffer()));
+      pageIdx++;
+      if (cursor >= wrapped.length) break;
+    }
+    return pages;
+  }
+
+  // ---------- IMAGE NORMALIZER -> A4 JPEG PAGE ----------
+  async function renderImageToA4Jpeg(item, itemNumber, replyToText = null) {
+    const blob = new Blob([item.buffer], { type: item.mime });
+    const imgUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = imgUrl;
+      });
+      const W = 1240;
+      const H = 1754;
+      const headerH = replyToText ? 114 : 86;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // Header strip
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, W, headerH);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, headerH);
+      ctx.lineTo(W, headerH);
+      ctx.stroke();
+      ctx.fillStyle = '#075e54';
+      ctx.font = 'bold 22px Inter, system-ui, sans-serif';
+      ctx.fillText(`Item #${itemNumber} · Image: ${item.name}`, 48, 42);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '17px Inter, system-ui, sans-serif';
+      ctx.fillText(`Received ${fmtDateTime(item.createdAt)} · ${fmtBytes(item.size)}`, 48, 70);
+      if (replyToText) {
+        ctx.fillStyle = '#006d5b';
+        ctx.font = '17px Inter, "Noto Sans Devanagari", system-ui, sans-serif';
+        let qText = `↳ In reply to ${replyToText}`;
+        while (qText.length > 12 && ctx.measureText(qText).width > W - 96) {
+          qText = qText.slice(0, -2);
+        }
+        if (qText !== `↳ In reply to ${replyToText}`) qText = qText.trimEnd() + '…';
+        ctx.fillText(qText, 48, 98);
+      }
+
+      // Fit image preserving aspect ratio
+      const pad = 48;
+      const availW = W - pad * 2;
+      const availH = H - headerH - pad * 2;
+      const scale = Math.min(availW / img.width, availH / img.height, 1);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const dx = (W - dw) / 2;
+      const dy = headerH + pad + (availH - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+
+      const outBlob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
+      return new Uint8Array(await outBlob.arrayBuffer());
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }
+
+  // ---------- OPTIONAL GEMINI AUDIO TRANSCRIPTION (OPTION #2) ----------
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  async function transcribeAudioWithGemini(item) {
+    const b64 = arrayBufferToBase64(item.buffer);
+    const mime = inferAudioMime(item.name, item.mime);
+    const model = settings.geminiModel || 'gemini-2.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.geminiApiKey.trim())}`;
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: 'Transcribe this WhatsApp audio accurately verbatim (preserve Hindi, English, or Hinglish naturally as spoken). Keep it clean and concise. If there are dates, train numbers, names, or requests, preserve them faithfully.'
+              },
+              {
+                inline_data: {
+                  mime_type: mime,
+                  data: b64
+                }
+              }
+            ]
+          }
+        ]
+      })
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`Gemini API error (${resp.status}): ${errText.slice(0, 120)}`);
+    }
+    const data = await resp.json();
+    const transcript = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
+    if (!transcript) throw new Error('Empty transcript returned');
+    return transcript;
+  }
+
+  // ---------- CONSOLIDATED PDF BUILDER ----------
+  function setProgress(title, detail, pct) {
+    progressTitle.textContent = title;
+    progressDetail.textContent = detail;
+    progressBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+    progressModal.classList.remove('hidden');
+  }
+
+  async function buildAndShareBatch() {
+    const targets = getTargetItems();
+    if (!targets.length) return;
+
+    if (!window.PDFLib) {
+      showToast('PDF library still loading — please check internet once to cache it.');
+      return;
+    }
+
+    const { PDFDocument } = window.PDFLib;
+    const A4_W = 595.28;
+    const A4_H = 841.89;
+
+    setProgress('Building Consolidated PDF...', `Preparing ${targets.length} item(s)...`, 8);
+
+    try {
+      const bodyDoc = await PDFDocument.create();
+      const indexLines = [];
+      const separateAudioFiles = [];
+      const idToNum = new Map(targets.map((t, i) => [t.id, i + 1]));
+      let currentPage = 1; // relative to bodyDoc; shifted by +indexPageCount later
+
+      for (let idx = 0; idx < targets.length; idx++) {
+        const item = targets[idx];
+        const num = idx + 1;
+        const pct = 10 + Math.round((idx / targets.length) * 75);
+        setProgress('Building Consolidated PDF...', `Processing Item #${num} of ${targets.length}...`, pct);
+
+        const startPage = currentPage;
+        const replyToText = item.replyTo ? formatReplySummary(item.replyTo, idToNum) : null;
+        const replyIndexSuffix = replyToText ? `\n    ↳ In reply to ${replyToText}` : '';
+
+        if (item.kind === 'text') {
+          const pngPages = await renderTextToPngPages(
+            `Item #${num} · WhatsApp Message`,
+            `Received ${fmtDateTime(item.createdAt)}`,
+            item.text,
+            replyToText
+          );
+          for (const bytes of pngPages) {
+            const png = await bodyDoc.embedPng(bytes);
+            const page = bodyDoc.addPage([A4_W, A4_H]);
+            page.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+            currentPage++;
+          }
+          const snippet = item.text.replace(/\s+/g, ' ').slice(0, 75);
+          indexLines.push({ num, label: `Message: "${snippet}${item.text.length > 75 ? '…' : ''}"${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+        } else if (item.kind === 'txt') {
+          const txt = new TextDecoder('utf-8').decode(item.buffer);
+          const pngPages = await renderTextToPngPages(
+            `Item #${num} · Text File: ${item.name}`,
+            `Received ${fmtDateTime(item.createdAt)} · ${fmtBytes(item.size)}`,
+            txt,
+            replyToText
+          );
+          for (const bytes of pngPages) {
+            const png = await bodyDoc.embedPng(bytes);
+            const page = bodyDoc.addPage([A4_W, A4_H]);
+            page.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+            currentPage++;
+          }
+          indexLines.push({ num, label: `Text File: ${item.name}${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+        } else if (item.kind === 'image') {
+          const jpgBytes = await renderImageToA4Jpeg(item, num, replyToText);
+          const jpg = await bodyDoc.embedJpg(jpgBytes);
+          const page = bodyDoc.addPage([A4_W, A4_H]);
+          page.drawImage(jpg, { x: 0, y: 0, width: A4_W, height: A4_H });
+          currentPage++;
+          indexLines.push({ num, label: `Image: ${item.name}${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+        } else if (item.kind === 'pdf') {
+          try {
+            const srcPdf = await PDFDocument.load(item.buffer, { ignoreEncryption: true });
+            const copied = await bodyDoc.copyPages(srcPdf, srcPdf.getPageIndices());
+            copied.forEach((p) => {
+              bodyDoc.addPage(p);
+              currentPage++;
+            });
+            indexLines.push({ num, label: `PDF: ${item.name} (${copied.length} pg)${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+          } catch (pdfErr) {
+            const noticePages = await renderTextToPngPages(
+              `Item #${num} · PDF Could Not Be Merged`,
+              `${item.name} · ${fmtBytes(item.size)}`,
+              `This PDF could not be merged automatically (it may be password-protected or corrupted).\nError: ${pdfErr.message}`,
+              replyToText
+            );
+            for (const bytes of noticePages) {
+              const png = await bodyDoc.embedPng(bytes);
+              const page = bodyDoc.addPage([A4_W, A4_H]);
+              page.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+              currentPage++;
+            }
+            indexLines.push({ num, label: `PDF (unmerged): ${item.name}${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+          }
+        } else if (item.kind === 'audio') {
+          let transcript = item.transcript || null;
+          if (!transcript && settings.transcribeAudio && settings.geminiApiKey.trim()) {
+            setProgress('Transcribing Audio...', `Item #${num}: ${item.name} via Gemini Flash...`, pct);
+            try {
+              transcript = await transcribeAudioWithGemini(item);
+              item.transcript = transcript;
+              await dbPut(item);
+            } catch (tErr) {
+              console.warn('Audio transcription failed, falling back to separate share:', tErr);
+              showToast(`Transcription skipped (${tErr.message.slice(0, 50)}) — sharing audio separately`);
+            }
           }
 
-          renderAll();
-        });
-        container.appendChild(row);
-      });
-    }
-
-    function renderIncomingShareBar() {
-      const bar = document.getElementById('incomingShareBar');
-      const sum = document.getElementById('incomingShareSummary');
-      if (!state.incomingShare) {
-        bar.classList.add('hidden');
-        return;
-      }
-      bar.classList.remove('hidden');
-      const parts = [];
-      if (state.incomingShare.files && state.incomingShare.files.length) {
-        parts.push(`${state.incomingShare.files.length} file(s)`);
-      }
-      if (state.incomingShare.text) parts.push('1 text message');
-      sum.textContent = `${parts.join(' + ')} — tap a folder-chat below to save`;
-    }
-
-    function renderMessages() {
-      const folder = getActiveFolder();
-      const container = document.getElementById('messagesContainer');
-      if (!folder) return;
-
-      document.getElementById('activeChatAvatar').textContent = folder.emoji || '📁';
-      document.getElementById('activeChatTitle').textContent = folder.name;
-      const uploadingHere = folder.messages.filter((m) => m.status === 'queued' || m.status === 'uploading').length;
-      document.getElementById('activeChatSub').textContent = uploadingHere > 0
-        ? `Uploading ${uploadingHere} item${uploadingHere > 1 ? 's' : ''} to Drive in background...`
-        : `Google Drive Folder · ${folder.messages.length} saved item${folder.messages.length === 1 ? '' : 's'}`;
-
-      container.innerHTML = '';
-
-      if (folder.messages.length === 0) {
-        container.innerHTML = `
-          <div class="max-w-xs mx-auto mt-10 bg-white/90 rounded-2xl p-5 text-center shadow-sm border border-slate-200/70">
-            <div class="text-3xl mb-2">${folder.emoji || '📁'}</div>
-            <div class="font-bold text-sm text-slate-800">${folder.name}</div>
-            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-              Paste a message, attach files (PDF, Docs, Images, Audio, ZIP), or drag-and-drop here. Everything uploads to this Drive folder in the background.
-            </p>
-          </div>
-        `;
-        return;
-      }
-
-      folder.messages.forEach((m) => {
-        const wrap = document.createElement('div');
-        wrap.className = 'flex justify-end';
-
-        const bubble = document.createElement('div');
-        bubble.className = 'bubble-out max-w-[86%] sm:max-w-[75%] px-3 py-2 text-sm';
-
-        if (m.kind === 'file') {
-          const b = fileBadge(m.fileName);
-          bubble.innerHTML = `
-            <div class="flex items-center gap-2.5 bg-white/70 rounded-lg p-2 border border-emerald-900/10">
-              <span class="${b.cls} text-white text-[10px] font-bold px-2 py-1.5 rounded-md shrink-0">${b.ext}</span>
-              <div class="min-w-0 flex-1">
-                <div class="font-semibold text-xs text-slate-900 truncate fname"></div>
-                <div class="text-[11px] text-slate-500">${fmtSize(m.fileSize)}</div>
-              </div>
-            </div>
-          `;
-          bubble.querySelector('.fname').textContent = m.fileName;
-        } else {
-          const p = document.createElement('div');
-          p.className = 'whitespace-pre-wrap break-words leading-relaxed text-[13.5px]';
-          p.textContent = m.text;
-          bubble.appendChild(p);
-        }
-
-        // Progress bar when uploading
-        if (m.status === 'uploading') {
-          const prog = document.createElement('div');
-          prog.className = 'mt-1.5 h-1.5 w-full bg-emerald-900/10 rounded-full overflow-hidden';
-          prog.innerHTML = `<div class="h-full bg-emerald-600 transition-all duration-200" style="width:${m.progress || 15}%"></div>`;
-          bubble.appendChild(prog);
-        }
-
-        // Footer row: Drive link / status tick / time
-        const foot = document.createElement('div');
-        foot.className = 'flex items-center justify-end gap-2 mt-1 text-[10.5px] text-slate-500';
-
-        if (m.status === 'uploaded') {
-          const label = m.kind === 'text' ? 'Chat Log.txt' : 'Drive';
-          foot.innerHTML = `
-            <a href="${m.driveUrl || 'https://drive.google.com'}" target="_blank" rel="noopener" class="text-emerald-800 font-semibold hover:underline">↗ ${label}</a>
-            <span>${fmtTime(m.timestamp)}</span>
-            <span class="text-sky-600 font-bold" title="Uploaded to Google Drive">✓✓</span>
-          `;
-        } else if (m.status === 'uploading') {
-          foot.innerHTML = `<span>Uploading ${m.progress || 0}%</span><span>${fmtTime(m.timestamp)}</span><span>🕒</span>`;
-        } else if (m.status === 'queued') {
-          foot.innerHTML = `<span>Queued</span><span>${fmtTime(m.timestamp)}</span><span>🕒</span>`;
-        } else {
-          foot.innerHTML = `
-            <button class="retry-one text-red-600 font-semibold underline">Retry</button>
-            <span class="text-red-600">Failed</span>
-            <span>${fmtTime(m.timestamp)}</span>
-          `;
-          foot.querySelector('.retry-one').addEventListener('click', () => {
-            m.status = 'queued';
-            renderAll();
-            processBackgroundQueue();
-          });
-        }
-
-        bubble.appendChild(foot);
-        wrap.appendChild(bubble);
-        container.appendChild(wrap);
-      });
-
-      container.scrollTop = container.scrollHeight;
-    }
-
-    function renderAll() {
-      updateModeHeader();
-      updateResponsivePanes();
-      renderIncomingShareBar();
-      renderGlobalQueueBar();
-      renderChatList();
-      renderMessages();
-    }
-
-    // --- Event Listeners ---
-    window.addEventListener('resize', updateResponsivePanes);
-
-    document.getElementById('mobileBackBtn').addEventListener('click', () => {
-      state.mobileViewingChat = false;
-      updateResponsivePanes();
-    });
-
-    document.getElementById('chatSearchInput').addEventListener('input', (e) => {
-      state.searchQuery = e.target.value;
-      renderChatList();
-    });
-
-    // Send text message
-    function handleSendMessage() {
-      const input = document.getElementById('msgInput');
-      const val = input.value.trim();
-      const folder = getActiveFolder();
-      if (!val || !folder) return;
-      input.value = '';
-      input.style.height = 'auto';
-      enqueueText(folder.id, val);
-    }
-
-    document.getElementById('sendBtn').addEventListener('click', handleSendMessage);
-
-    document.getElementById('msgInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        handleSendMessage();
-      }
-    });
-
-    document.getElementById('msgInput').addEventListener('input', (e) => {
-      e.target.style.height = 'auto';
-      e.target.style.height = Math.min(e.target.scrollHeight, 112) + 'px';
-    });
-
-    // Paste files directly into composer
-    document.getElementById('msgInput').addEventListener('paste', (e) => {
-      const files = e.clipboardData && e.clipboardData.files;
-      const folder = getActiveFolder();
-      if (files && files.length > 0 && folder) {
-        e.preventDefault();
-        enqueueFiles(folder.id, files);
-        toast(`Pasted ${files.length} file(s) — uploading in background`);
-      }
-    });
-
-    // Attach files via paperclip
-    document.getElementById('attachBtn').addEventListener('click', () => {
-      document.getElementById('filePickerInput').click();
-    });
-
-    document.getElementById('filePickerInput').addEventListener('change', (e) => {
-      const folder = getActiveFolder();
-      if (folder && e.target.files && e.target.files.length) {
-        enqueueFiles(folder.id, e.target.files);
-      }
-      e.target.value = '';
-    });
-
-    // Drag and Drop onto chat pane
-    const chatPane = document.getElementById('chatPane');
-    const dragOverlay = document.getElementById('dragOverlay');
-    let dragCounter = 0;
-
-    chatPane.addEventListener('dragenter', (e) => {
-      e.preventDefault();
-      dragCounter++;
-      dragOverlay.classList.remove('hidden');
-    });
-    chatPane.addEventListener('dragover', (e) => e.preventDefault());
-    chatPane.addEventListener('dragleave', () => {
-      dragCounter = Math.max(0, dragCounter - 1);
-      if (dragCounter === 0) dragOverlay.classList.add('hidden');
-    });
-    chatPane.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dragCounter = 0;
-      dragOverlay.classList.add('hidden');
-      const folder = getActiveFolder();
-      if (folder && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        enqueueFiles(folder.id, e.dataTransfer.files);
-      }
-    });
-
-    // Simulate WhatsApp Share Flow (great for previewing how Android Share Sheet works)
-    document.getElementById('simulateShareBtn').addEventListener('click', () => {
-      state.mobileViewingChat = false;
-      const mockPdf = new Blob(['%PDF-1.4 Demo'], { type: 'application/pdf' });
-      mockPdf.name = `WhatsApp_Attachment_${new Date().toISOString().slice(0, 10)}.pdf`;
-      state.incomingShare = {
-        text: 'Forwarded from WhatsApp: Please archive this document.',
-        files: [mockPdf]
-      };
-      renderAll();
-      toast('Tap any folder-chat on the left to drop & upload!');
-    });
-
-    document.getElementById('cancelIncomingShareBtn').addEventListener('click', () => {
-      state.incomingShare = null;
-      renderAll();
-    });
-
-    // Retry all failed
-    document.getElementById('retryAllBtn').addEventListener('click', () => {
-      state.folders.forEach((f) => {
-        f.messages.forEach((m) => {
-          if (m.status === 'failed') m.status = 'queued';
-        });
-      });
-      renderAll();
-      processBackgroundQueue();
-    });
-
-    // Modal close buttons
-    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.getElementById(btn.dataset.closeModal).classList.add('hidden');
-      });
-    });
-
-    // Add / Edit Folder Chat Modal
-    function openFolderModal(folderToEdit) {
-      const modal = document.getElementById('folderModal');
-      const delBtn = document.getElementById('deleteFolderBtn');
-      if (folderToEdit) {
-        document.getElementById('folderModalTitle').textContent = 'Edit Folder Chat';
-        document.getElementById('editFolderIdInternal').value = folderToEdit.id;
-        document.getElementById('fEmoji').value = folderToEdit.emoji || '📁';
-        document.getElementById('fName').value = folderToEdit.name;
-        document.getElementById('fDriveId').value = folderToEdit.driveFolderId;
-        delBtn.classList.toggle('hidden', state.folders.length <= 1);
-      } else {
-        document.getElementById('folderModalTitle').textContent = 'New Google Drive Folder Chat';
-        document.getElementById('editFolderIdInternal').value = '';
-        document.getElementById('fEmoji').value = '📁';
-        document.getElementById('fName').value = '';
-        document.getElementById('fDriveId').value = '';
-        delBtn.classList.add('hidden');
-      }
-      modal.classList.remove('hidden');
-    }
-
-    document.getElementById('addFolderBtn').addEventListener('click', () => openFolderModal(null));
-    document.getElementById('editActiveFolderBtn').addEventListener('click', () => {
-      const active = getActiveFolder();
-      if (active) openFolderModal(active);
-    });
-
-    document.getElementById('folderForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const editId = document.getElementById('editFolderIdInternal').value;
-      const emoji = document.getElementById('fEmoji').value.trim() || '📁';
-      const name = document.getElementById('fName').value.trim();
-      const driveFolderId = extractDriveId(document.getElementById('fDriveId').value);
-      if (!name || !driveFolderId) return toast('Enter folder name and Drive link/ID');
-
-      if (editId) {
-        const f = state.folders.find((x) => x.id === editId);
-        if (f) {
-          f.emoji = emoji;
-          f.name = name;
-          f.driveFolderId = driveFolderId;
-        }
-        toast('Folder chat updated');
-      } else {
-        const newFolder = {
-          id: `chat_${Date.now()}`,
-          emoji,
-          name,
-          driveFolderId,
-          messages: []
-        };
-        state.folders.unshift(newFolder);
-        state.activeFolderId = newFolder.id;
-        state.mobileViewingChat = true;
-        toast(`Created "${name}" chat`);
-      }
-      persist();
-      document.getElementById('folderModal').classList.add('hidden');
-      renderAll();
-    });
-
-    document.getElementById('deleteFolderBtn').addEventListener('click', () => {
-      const editId = document.getElementById('editFolderIdInternal').value;
-      if (!editId || state.folders.length <= 1) return;
-      state.folders = state.folders.filter((f) => f.id !== editId);
-      state.activeFolderId = state.folders[0].id;
-      persist();
-      document.getElementById('folderModal').classList.add('hidden');
-      renderAll();
-      toast('Folder chat removed');
-    });
-
-    // View Chat Log.txt modal
-    document.getElementById('viewLogBtn').addEventListener('click', () => {
-      const folder = getActiveFolder();
-      if (!folder) return;
-      document.getElementById('logModalTitle').textContent = `${folder.name} / Chat Log.txt`;
-      const textMsgs = folder.messages.filter((m) => m.kind === 'text');
-      const content = textMsgs.length
-        ? textMsgs.map((m) => `[${fmtStamp(m.timestamp)}] ${m.text}`).join('\n')
-        : '# Chat Log.txt is empty so far.\n# Any text message you drop into this chat is appended here automatically.';
-      document.getElementById('logModalContent').textContent = content;
-      document.getElementById('logModal').classList.remove('hidden');
-    });
-
-    document.getElementById('copyLogBtn').addEventListener('click', () => {
-      const txt = document.getElementById('logModalContent').textContent;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(() => toast('Log copied')).catch(() => fallbackCopy(txt));
-      } else {
-        fallbackCopy(txt);
-      }
-    });
-
-    function fallbackCopy(txt) {
-      const ta = document.createElement('textarea');
-      ta.value = txt;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      toast('Log copied');
-    }
-
-    // Settings Modal
-    document.getElementById('openSettingsBtn').addEventListener('click', () => {
-      document.getElementById('oauthClientIdInput').value = state.oauthClientId || '';
-      document.getElementById('oauthStatusMsg').textContent = isLiveDriveReady()
-        ? '✅ Authorized with Google Drive.'
-        : 'Currently in Demo Mode (add your Google Cloud OAuth Client ID to upload to your live Drive).';
-      document.getElementById('settingsModal').classList.remove('hidden');
-    });
-
-    document.getElementById('saveOauthBtn').addEventListener('click', () => {
-      state.oauthClientId = document.getElementById('oauthClientIdInput').value.trim();
-      persist();
-      updateModeHeader();
-      toast('OAuth Client ID saved');
-    });
-
-    document.getElementById('connectDriveBtn').addEventListener('click', async () => {
-      state.oauthClientId = document.getElementById('oauthClientIdInput').value.trim();
-      persist();
-      if (!state.oauthClientId) {
-        document.getElementById('oauthStatusMsg').textContent = '⚠️ Paste your Google Cloud OAuth Client ID first.';
-        return;
-      }
-      try {
-        await requestOAuthToken();
-        document.getElementById('oauthStatusMsg').textContent = '✅ Connected to Google Drive! Queued items will now upload live.';
-        toast('Google Drive connected');
-        processBackgroundQueue();
-      } catch (err) {
-        document.getElementById('oauthStatusMsg').textContent = `❌ ${err.message}`;
-      }
-    });
-
-    // Backup / Restore JSON
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify({ folders: state.folders, oauthClientId: state.oauthClientId }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'drivechat-backup.json';
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-
-    document.getElementById('importJsonBtn').addEventListener('click', () => {
-      document.getElementById('importJsonInput').click();
-    });
-
-    document.getElementById('importJsonInput').addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      try {
-        const parsed = JSON.parse(await f.text());
-        if (Array.isArray(parsed.folders) && parsed.folders.length) {
-          state.folders = parsed.folders;
-          state.activeFolderId = parsed.folders[0].id;
-        }
-        if (typeof parsed.oauthClientId === 'string') state.oauthClientId = parsed.oauthClientId;
-        persist();
-        renderAll();
-        toast('Backup restored');
-      } catch {
-        toast('Invalid backup JSON');
-      }
-      e.target.value = '';
-    });
-
-    // Boot
-    renderAll();
-
-    // --- PWA Service Worker & Android Share Target Boot ---
-    async function consumeIncomingPwaShare() {
-      try {
-        const db = await new Promise((resolve, reject) => {
-          const req = indexedDB.open('drivechat_share_db', 1);
-          req.onupgradeneeded = (e) => {
-            const d = e.target.result;
-            if (!d.objectStoreNames.contains('incoming_share')) {
-              d.createObjectStore('incoming_share', { keyPath: 'id' });
+          if (transcript) {
+            const pngPages = await renderTextToPngPages(
+              `Item #${num} · Audio Transcript: ${item.name}`,
+              `Received ${fmtDateTime(item.createdAt)} · Transcribed via Gemini`,
+              transcript,
+              replyToText
+            );
+            for (const bytes of pngPages) {
+              const png = await bodyDoc.embedPng(bytes);
+              const page = bodyDoc.addPage([A4_W, A4_H]);
+              page.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+              currentPage++;
             }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-        const rec = await new Promise((resolve, reject) => {
-          const tx = db.transaction('incoming_share', 'readonly');
-          const req = tx.objectStore('incoming_share').get('latest');
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => reject(req.error);
-        });
-        if (!rec) return;
-
-        // Clear after reading
-        await new Promise((resolve) => {
-          const tx = db.transaction('incoming_share', 'readwrite');
-          tx.objectStore('incoming_share').delete('latest');
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
-        });
-
-        const files = (rec.files || []).map((f) => {
-          const blob = new Blob([f.buffer], { type: f.type || 'application/octet-stream' });
-          blob.name = f.name;
-          return blob;
-        });
-
-        if (rec.text || files.length > 0) {
-          state.mobileViewingChat = false;
-          state.incomingShare = { text: rec.text || '', files };
-          renderAll();
-          toast('Tap any folder-chat to drop & upload!');
+            indexLines.push({ num, label: `Audio (Transcribed): ${item.name}${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+          } else {
+            const audioFile = new File([item.buffer], item.name, { type: item.mime });
+            separateAudioFiles.push(audioFile);
+            const pngPages = await renderTextToPngPages(
+              `Item #${num} · Audio Clip (Attached Separately)`,
+              `Received ${fmtDateTime(item.createdAt)} · ${fmtBytes(item.size)}`,
+              `Filename: ${item.name}\n\nNote: This WhatsApp voice note is shared separately alongside this consolidated PDF. Please listen to "${item.name}" at this point in the chronological sequence.`,
+              replyToText
+            );
+            for (const bytes of pngPages) {
+              const png = await bodyDoc.embedPng(bytes);
+              const page = bodyDoc.addPage([A4_W, A4_H]);
+              page.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+              currentPage++;
+            }
+            indexLines.push({ num, label: `Audio (Separate file): ${item.name}${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
+          }
+        } else {
+          const pngPages = await renderTextToPngPages(
+            `Item #${num} · Attachment: ${item.name}`,
+            `Received ${fmtDateTime(item.createdAt)} · ${fmtBytes(item.size)}`,
+            `Unsupported file type for inline PDF merging (${item.mime}).`,
+            replyToText
+          );
+          for (const bytes of pngPages) {
+            const png = await bodyDoc.embedPng(bytes);
+            const page = bodyDoc.addPage([A4_W, A4_H]);
+            page.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+            currentPage++;
+          }
+          indexLines.push({ num, label: `File: ${item.name}${replyIndexSuffix}`, time: fmtTime(item.createdAt), startPage, endPage: currentPage - 1 });
         }
-      } catch (err) {
-        console.warn('Could not read incoming PWA share:', err);
       }
-    }
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-    }
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.has('shared')) {
-      consumeIncomingPwaShare();
-      window.history.replaceState({}, '', './index.html');
-    } else if (urlParams.has('share_error')) {
-      toast('Could not read shared WhatsApp item');
-      window.history.replaceState({}, '', './index.html');
-    }
+      // Build final PDF (with optional Page 1 Batch Index)
+      setProgress('Finalizing PDF...', 'Adding batch index & saving...', 90);
+      let finalDoc = bodyDoc;
 
-  </script>
+      if (settings.includeIndex) {
+        // Pre-compute index text with +1 page offset (or +N if index spans >1 page)
+        const makeIndexText = (offset) =>
+          indexLines
+            .map((r) => {
+              const pStr = r.startPage === r.endPage
+                ? `Page ${r.startPage + offset}`
+                : `Pages ${r.startPage + offset}–${r.endPage + offset}`;
+              return `${r.num}. [${r.time}] ${r.label}  (${pStr})`;
+            })
+            .join('\n\n');
+
+        let idxPages = await renderTextToPngPages(
+          'DriveChat Consolidated Batch',
+          `Generated ${fmtDateTime(Date.now())} · ${targets.length} item(s)${separateAudioFiles.length ? ` · +${separateAudioFiles.length} separate audio file(s)` : ''}`,
+          makeIndexText(1)
+        );
+        if (idxPages.length > 1) {
+          idxPages = await renderTextToPngPages(
+            'DriveChat Consolidated Batch',
+            `Generated ${fmtDateTime(Date.now())} · ${targets.length} item(s)`,
+            makeIndexText(idxPages.length)
+          );
+        }
+
+        finalDoc = await PDFDocument.create();
+        for (const bytes of idxPages) {
+          const png = await finalDoc.embedPng(bytes);
+          const p = finalDoc.addPage([A4_W, A4_H]);
+          p.drawImage(png, { x: 0, y: 0, width: A4_W, height: A4_H });
+        }
+        const bodyPages = await finalDoc.copyPages(bodyDoc, bodyDoc.getPageIndices());
+        bodyPages.forEach((p) => finalDoc.addPage(p));
+      }
+
+      const pdfBytes = await finalDoc.save();
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+      const pdfName = `DriveChat_Batch_${stamp}.pdf`;
+      const pdfFile = new File([pdfBytes], pdfName, { type: 'application/pdf' });
+
+      lastBundle = { pdfFile, audioFiles: separateAudioFiles };
+
+      // Mark bundled & insert divider
+      const bundledAt = Date.now();
+      for (const item of targets) {
+        item.bundledAt = bundledAt;
+        await dbPut(item);
+      }
+      await addDivider(`✓ Bundled ${targets.length} item${targets.length > 1 ? 's' : ''} · ${fmtTime(bundledAt)}`, bundledAt + 1);
+      selectMode = false;
+      selectedIds.clear();
+      await reloadItems();
+
+      progressModal.classList.add('hidden');
+      renderPostBundleBar();
+
+      // Trigger one-tap native share!
+      await triggerShare(pdfFile, separateAudioFiles);
+    } catch (err) {
+      console.error('Bundle error:', err);
+      progressModal.classList.add('hidden');
+      showToast(`Failed to build PDF: ${err.message}`, 4500);
+    }
+  }
+
+  async function triggerShare(pdfFile, audioFiles = []) {
+    const allFiles = [pdfFile, ...audioFiles];
+    try {
+      if (navigator.canShare && navigator.canShare({ files: allFiles })) {
+        await navigator.share({
+          files: allFiles,
+          title: pdfFile.name
+        });
+        showToast('Shared to app!');
+        return;
+      }
+      // Fallback: share PDF alone (audio buttons remain ready in post-bundle bar)
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({
+          files: [pdfFile],
+          title: pdfFile.name
+        });
+        if (audioFiles.length) {
+          showToast(`PDF shared! Tap audio buttons above to share ${audioFiles.length} audio clip(s).`, 4500);
+        }
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // user closed share sheet
+      console.warn('navigator.share fallback:', err);
+    }
+    // Desktop / non-share fallback: download PDF
+    downloadFile(pdfFile);
+    showToast('Downloaded consolidated PDF (attach it directly in Gemini)');
+  }
+
+  function downloadFile(file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function renderPostBundleBar() {
+    if (!lastBundle) {
+      postBundleBar.classList.add('hidden');
+      return;
+    }
+    const { pdfFile, audioFiles } = lastBundle;
+    postBundleTitle.textContent = `${pdfFile.name} (${fmtBytes(pdfFile.size)})`;
+    postBundleSub.textContent = audioFiles.length
+      ? `PDF ready + ${audioFiles.length} audio clip(s) ready for 1-tap share`
+      : 'Consolidated PDF ready — share again or download anytime';
+
+    postBundleActions.innerHTML = '';
+
+    const sharePdfBtn = document.createElement('button');
+    sharePdfBtn.className = 'px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold';
+    sharePdfBtn.textContent = 'Share PDF';
+    sharePdfBtn.onclick = () => triggerShare(pdfFile, []);
+    postBundleActions.appendChild(sharePdfBtn);
+
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 text-xs font-semibold';
+    dlBtn.textContent = 'Download PDF';
+    dlBtn.onclick = () => downloadFile(pdfFile);
+    postBundleActions.appendChild(dlBtn);
+
+    audioFiles.forEach((af, i) => {
+      const aBtn = document.createElement('button');
+      aBtn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold';
+      aBtn.textContent = `🎙️ Share Audio ${i + 1}`;
+      aBtn.onclick = async () => {
+        if (navigator.canShare && navigator.canShare({ files: [af] })) {
+          try {
+            await navigator.share({ files: [af], title: af.name });
+          } catch (e) {
+            if (e.name !== 'AbortError') downloadFile(af);
+          }
+        } else {
+          downloadFile(af);
+        }
+      };
+      postBundleActions.appendChild(aBtn);
+    });
+
+    postBundleBar.classList.remove('hidden');
+  }
+
+  // ---------- EVENT WIRING ----------
+  cancelReplyBtn.addEventListener('click', clearReplyTarget);
+
+  document.getElementById('sendBtn').addEventListener('click', async () => {
+    const text = msgInput.value.trim();
+    if (!text) return;
+    const replyTo = replyTarget;
+    msgInput.value = '';
+    msgInput.style.height = 'auto';
+    clearReplyTarget();
+    await addTextItem(text, Date.now(), replyTo);
+    await reloadItems();
+  });
+
+  msgInput.addEventListener('input', () => {
+    msgInput.style.height = 'auto';
+    msgInput.style.height = Math.min(msgInput.scrollHeight, 128) + 'px';
+  });
+
+  // Allow pasting images directly into composer
+  msgInput.addEventListener('paste', async (e) => {
+    const pastedFiles = Array.from(e.clipboardData?.files || []);
+    if (pastedFiles.length) {
+      e.preventDefault();
+      const replyTo = replyTarget;
+      clearReplyTarget();
+      const baseNow = Date.now();
+      for (let i = 0; i < pastedFiles.length; i++) {
+        const f = pastedFiles[i];
+        const buf = await f.arrayBuffer();
+        await addFileBufferItem(f.name || `Pasted_${baseNow + i}.png`, f.type, buf, baseNow + i, replyTo);
+      }
+      await reloadItems();
+      showToast(`Pasted ${pastedFiles.length} file(s)${replyTo ? ' in reply' : ''}`);
+    }
+  });
+
+  document.getElementById('attachBtn').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const files = Array.from(fileInput.files || []);
+    if (!files.length) return;
+    const replyTo = replyTarget;
+    clearReplyTarget();
+    const baseNow = Date.now();
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const buf = await f.arrayBuffer();
+      await addFileBufferItem(f.name, f.type, buf, baseNow + i, replyTo);
+    }
+    fileInput.value = '';
+    await reloadItems();
+    showToast(`Added ${files.length} file(s)${replyTo ? ' in reply' : ''}`);
+  });
+
+  bundleShareBtn.addEventListener('click', buildAndShareBatch);
+
+  toggleSelectBtn.addEventListener('click', () => {
+    selectMode = !selectMode;
+    selectedIds.clear();
+    if (selectMode) {
+      items.filter((i) => i.kind !== 'divider' && !i.bundledAt).forEach((i) => selectedIds.add(i.id));
+    }
+    render();
+  });
+  document.getElementById('selectUnbundledBtn').addEventListener('click', () => {
+    selectedIds.clear();
+    items.filter((i) => i.kind !== 'divider' && !i.bundledAt).forEach((i) => selectedIds.add(i.id));
+    render();
+  });
+  document.getElementById('selectAllBtn').addEventListener('click', () => {
+    selectedIds.clear();
+    items.filter((i) => i.kind !== 'divider').forEach((i) => selectedIds.add(i.id));
+    render();
+  });
+  document.getElementById('deleteSelectedBtn').addEventListener('click', async () => {
+    if (!selectedIds.size) return;
+    if (replyTarget && selectedIds.has(replyTarget.id)) clearReplyTarget();
+    await dbDelete(Array.from(selectedIds));
+    selectedIds.clear();
+    await reloadItems();
+  });
+
+  document.getElementById('closePostBundleBtn').addEventListener('click', () => {
+    postBundleBar.classList.add('hidden');
+  });
+
+  // Clear modal
+  document.getElementById('clearMenuBtn').addEventListener('click', () => clearModal.classList.remove('hidden'));
+  document.getElementById('cancelClearBtn').addEventListener('click', () => clearModal.classList.add('hidden'));
+  document.getElementById('clearBundledBtn').addEventListener('click', async () => {
+    const toDel = items.filter((i) => i.bundledAt || i.kind === 'divider').map((i) => i.id);
+    if (replyTarget && toDel.includes(replyTarget.id)) clearReplyTarget();
+    await dbDelete(toDel);
+    clearModal.classList.add('hidden');
+    await reloadItems();
+    showToast('Cleared bundled items');
+  });
+  document.getElementById('clearAllBtn').addEventListener('click', async () => {
+    clearReplyTarget();
+    await dbDelete(items.map((i) => i.id));
+    clearModal.classList.add('hidden');
+    postBundleBar.classList.add('hidden');
+    await reloadItems();
+    showToast('Queue cleared');
+  });
+
+  // Settings modal
+  const darkModeToggle = document.getElementById('darkModeToggle');
+  const transcribeToggle = document.getElementById('transcribeToggle');
+  const apiKeyBox = document.getElementById('apiKeyBox');
+  const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+  const geminiModelSelect = document.getElementById('geminiModelSelect');
+  const includeIndexToggle = document.getElementById('includeIndexToggle');
+
+  function syncSettingsUi() {
+    darkModeToggle.checked = !!settings.darkMode;
+    transcribeToggle.checked = !!settings.transcribeAudio;
+    apiKeyBox.classList.toggle('hidden', !settings.transcribeAudio);
+    geminiApiKeyInput.value = settings.geminiApiKey || '';
+    geminiModelSelect.value = settings.geminiModel || 'gemini-2.5-flash';
+    includeIndexToggle.checked = settings.includeIndex !== false;
+  }
+  transcribeToggle.addEventListener('change', () => {
+    apiKeyBox.classList.toggle('hidden', !transcribeToggle.checked);
+  });
+  document.getElementById('openSettingsBtn').addEventListener('click', () => {
+    syncSettingsUi();
+    settingsModal.classList.remove('hidden');
+  });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+  document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+    settings.darkMode = darkModeToggle.checked;
+    settings.transcribeAudio = transcribeToggle.checked;
+    settings.geminiApiKey = geminiApiKeyInput.value.trim();
+    settings.geminiModel = geminiModelSelect.value;
+    settings.includeIndex = includeIndexToggle.checked;
+    saveSettings();
+    settingsModal.classList.add('hidden');
+    render();
+    showToast('Settings saved');
+  });
+
+  // ---------- INIT ----------
+  applyTheme();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW reg:', e));
+  }
+  (async () => {
+    await reloadItems();
+    await ingestPendingShares();
+  })();
+})();
+</script>
 </body>
 </html>

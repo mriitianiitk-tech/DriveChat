@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drivechat-pwa-v1';
+const CACHE_NAME = 'drivechat-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,16 +7,16 @@ const APP_SHELL = [
   './icons/icon-512.png'
 ];
 
-const DB_NAME = 'drivechat_share_db';
-const STORE_NAME = 'incoming_share';
+const SHARE_DB_NAME = 'drivechat_share_db';
+const SHARE_STORE_NAME = 'incoming_share';
 
-function openDb() {
+function openShareDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(SHARE_DB_NAME, 1);
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(SHARE_STORE_NAME)) {
+        db.createObjectStore(SHARE_STORE_NAME, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -36,12 +36,12 @@ async function saveSharePayload(text, files) {
       buffer
     });
   }
-  const db = await openDb();
+  const db = await openShareDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
+    const tx = db.transaction(SHARE_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(SHARE_STORE_NAME);
     store.put({
-      id: 'latest',
+      id: `share_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       text: text || '',
       files: fileRecords,
       receivedAt: Date.now()
@@ -90,7 +90,7 @@ self.addEventListener('fetch', (event) => {
           }
           return Response.redirect('./index.html?shared=1', 303);
         } catch (err) {
-          console.error('DriveChat share-target error:', err);
+          console.error('DriveChat v2 share-target error:', err);
           return Response.redirect('./index.html?share_error=1', 303);
         }
       })()
@@ -98,7 +98,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (event.request.method === 'GET' && url.origin === self.location.origin) {
+  if (event.request.method === 'GET' && (url.origin === self.location.origin || url.hostname === 'cdn.jsdelivr.net')) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         const net = fetch(event.request)

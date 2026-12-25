@@ -1,35 +1,16 @@
-# DriveChat — Chat-Style WhatsApp to Google Drive PWA
+# DriveChat v2 — Local-Only WhatsApp to Gemini Consolidated PDF Maker
 
-Each **chat** in DriveChat represents one **Google Drive folder**. Paste messages, attach files, or share directly from WhatsApp into any folder-chat—everything queues and uploads to Google Drive in the background with WhatsApp-style status ticks (`🕒` → `✓✓`).
+A 100% local, zero-login PWA that acts as a staging queue between WhatsApp and Gemini. Paste text messages or **Share → DriveChat** for PDFs, photos, and voice notes, then tap **Bundle & Share to Gemini** to merge everything into one clean PDF and hand it straight to Gemini via Android's native Share Sheet.
 
-## Features
+## What's New in v2
+- **100% Local-Only (No Drive OAuth Setup):** Everything is stored locally on your phone in IndexedDB—no Google Cloud project or login required.
+- **One-Tap Consolidated PDF Maker:** Merges text messages (full Hindi/Devanagari + English + emoji support), photos (JPG/PNG/WebP), and PDFs (page-by-page vector copy) into one PDF with a Page 1 Batch Index.
+- **Smart Audio Handling:**
+  - **Default (100% Offline):** Inserts a chronological marker in the PDF and shares audio clips alongside the PDF (plus 1-tap individual audio share buttons if Android splits mixed file types).
+  - **Optional Auto-Transcribe Toggle (Settings):** Paste a free Gemini API key to automatically transcribe WhatsApp voice notes (`.opus`/`.ogg`/`.m4a`/`.mp3`) directly into the PDF.
+- **Auto "Bundled" Divider:** Each tap only bundles new items added since your last share (with a **Select** mode to cherry-pick specific bubbles anytime).
 
-- **Chat-per-Folder UX**: Organize Google Drive folders like familiar chat threads.
-- **All Common WhatsApp Files**: Accepts PDF, Word (`.doc`/`.docx`), Excel (`.xls`/`.xlsx`), PowerPoint (`.ppt`/`.pptx`), images, audio, TXT, and ZIP archives.
-- **Running `Chat Log.txt`**: Text messages dropped or shared into a folder-chat are automatically appended with timestamps to `Chat Log.txt` inside that Google Drive folder.
-- **Direct Google Drive API OAuth 2.0**: Uses fast multipart upload for files ≤ 5 MB and **resumable uploads** with live progress for large files (> 40 MB+).
-- **Background Queue**: Drop multiple messages or files and switch chats immediately while uploads finish in the background.
-
-## Setup (3 Steps)
-
-### 1. Host the PWA on HTTPS (Free)
-Unzip `drivechat-pwa.zip` and host the `drivechat-pwa` folder on any HTTPS host:
-- **Netlify Drop**: Open [app.netlify.com/drop](https://app.netlify.com/drop) and drag-and-drop the `drivechat-pwa` folder.
-- **GitHub Pages**: Push the files to a GitHub repo and enable **Settings → Pages**.
-
-Copy your hosted HTTPS origin (for example, `https://your-app.netlify.app`).
-
-### 2. Create a Free Google Cloud OAuth Client ID
-1. Open [console.cloud.google.com](https://console.cloud.google.com) and create a project.
-2. Enable **Google Drive API** under **APIs & Services → Library**.
-3. Configure **OAuth consent screen** (External → add your Gmail as a Test User).
-4. Go to **Credentials → Create Credentials → OAuth client ID → Web application**.
-5. Under **Authorized JavaScript origins**, add your hosted HTTPS URL (e.g. `https://your-app.netlify.app`).
-6. Copy the **Client ID** (`xxxx.apps.googleusercontent.com`).
-
-### 3. Install on Android Chrome & Connect Drive
-1. Open your hosted URL in **Chrome on Android**.
-2. Tap **⋮ → Add to Home screen → Install** (Chrome installs DriveChat as a native WebAPK).
-3. Open **DriveChat**, tap **⚙️ Settings**, paste your **OAuth Client ID**, and tap **Authorize Drive**.
-4. Tap **+ Folder** to add your Google Drive folders by pasting their Drive links.
-5. In **WhatsApp**, share any message or file(s) → pick **DriveChat** → tap the folder-chat → done!
+## Deploy in 2 Steps
+1. Unzip `drivechat-pwa-v2.zip` and upload the `drivechat-pwa-v2` folder to **GitHub Pages** or **Netlify Drop** (`https://app.netlify.com/drop`).
+2. Open the HTTPS URL in **Chrome on Android** → tap **⋮ → Add to Home screen → Install**.
+   - DriveChat now appears directly in WhatsApp's **Share** menu.
