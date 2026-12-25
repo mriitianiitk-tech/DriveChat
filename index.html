@@ -9,6 +9,11 @@
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>DriveChat v2 — WhatsApp to Gemini PDF</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
@@ -57,12 +62,12 @@
     ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
   </style>
 </head>
-<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-dvh overflow-hidden flex flex-col">
+<body class="bg-slate-100 dark:bg-[#0b141a] text-slate-900 dark:text-[#e9edef] h-dvh overflow-hidden flex flex-col">
 
-  <div class="flex flex-col flex-1 min-h-0 max-w-2xl w-full mx-auto bg-white dark:bg-slate-900 shadow-xl md:my-2 md:rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
+  <div class="flex flex-col flex-1 min-h-0 max-w-2xl w-full mx-auto bg-white dark:bg-[#111b21] shadow-xl md:my-2 md:rounded-2xl overflow-hidden border border-slate-200 dark:border-[#222d34]">
 
     <!-- TOP HEADER -->
-    <header class="bg-[#075e54] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+    <header class="bg-[#075e54] dark:bg-[#202c33] text-white dark:text-[#e9edef] px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-full bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center font-bold text-sm shrink-0">
           DC
@@ -90,7 +95,7 @@
     </header>
 
     <!-- PRIMARY ONE-TAP ACTION BAR -->
-    <div class="bg-emerald-50 dark:bg-slate-800/90 border-b border-emerald-200/80 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+    <div class="bg-emerald-50 dark:bg-[#182229] border-b border-emerald-200/80 dark:border-[#222d34] px-3 py-2 flex items-center justify-between gap-2 shrink-0">
       <button id="bundleShareBtn" class="flex-1 bg-[#00a884] hover:bg-[#029172] active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm py-2 px-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
@@ -130,25 +135,25 @@
     </main>
 
     <!-- REPLY PREVIEW BAR (WHATSAPP-STYLE) -->
-    <div id="replyPreviewBar" class="hidden bg-[#f0f2f5] dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 pt-2 pb-1 shrink-0">
-      <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 border-l-4 border-[#00a884] shadow-xs">
+    <div id="replyPreviewBar" class="hidden bg-[#f0f2f5] dark:bg-[#202c33] border-t border-slate-200 dark:border-[#222d34] px-3 pt-2 pb-1 shrink-0">
+      <div class="flex items-center justify-between gap-2 bg-white dark:bg-[#182229] rounded-xl px-3 py-2 border-l-4 border-[#00a884] shadow-xs">
         <div class="min-w-0 flex-1">
           <div id="replyPreviewTitle" class="text-[11px] font-bold text-[#008069] dark:text-emerald-400 truncate">Replying to Message</div>
-          <div id="replyPreviewSnippet" class="text-xs text-slate-600 dark:text-slate-300 truncate"></div>
+          <div id="replyPreviewSnippet" class="text-xs text-slate-600 dark:text-[#aebac1] truncate"></div>
         </div>
-        <button id="cancelReplyBtn" type="button" title="Cancel reply" class="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-base font-bold shrink-0">&times;</button>
+        <button id="cancelReplyBtn" type="button" title="Cancel reply" class="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-[#e9edef] hover:bg-slate-100 dark:hover:bg-[#2a3942] text-base font-bold shrink-0">&times;</button>
       </div>
     </div>
 
     <!-- COMPOSER BAR -->
-    <footer class="bg-[#f0f2f5] dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-2.5 py-2 flex items-end gap-2 shrink-0">
+    <footer class="bg-[#f0f2f5] dark:bg-[#202c33] border-t border-slate-200 dark:border-[#222d34] px-2.5 py-2 flex items-end gap-2 shrink-0">
       <input id="fileInput" type="file" multiple accept=".pdf,image/*,audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.amr,.txt" class="hidden" />
-      <button id="attachBtn" title="Attach PDF, Image, or Audio" class="p-2.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 shrink-0 transition">
+      <button id="attachBtn" title="Attach PDF, Image, or Audio" class="p-2.5 rounded-full text-slate-600 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-[#2a3942] shrink-0 transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
         </svg>
       </button>
-      <textarea id="msgInput" rows="1" placeholder="Paste WhatsApp message or share files here..." class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2 text-sm resize-none max-h-32 focus:outline-none focus:border-emerald-600"></textarea>
+      <textarea id="msgInput" rows="1" placeholder="Paste WhatsApp message or share files here..." class="flex-1 bg-white dark:bg-[#2a3942] border border-slate-200 dark:border-[#2a3942] dark:text-[#e9edef] dark:placeholder-[#8696a0] rounded-2xl px-3.5 py-2 text-sm resize-none max-h-32 focus:outline-none focus:border-emerald-600"></textarea>
       <button id="sendBtn" title="Add to queue" class="p-2.5 rounded-full bg-[#00a884] hover:bg-[#029172] text-white shrink-0 shadow-sm transition">
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -311,7 +316,10 @@
     applyTheme();
   }
   function applyTheme() {
-    document.documentElement.classList.toggle('dark', !!settings.darkMode);
+    const isDark = !!settings.darkMode;
+    document.documentElement.classList.toggle('dark', isDark);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', isDark ? '#202c33' : '#075e54');
   }
   let toastTimer = null;
   function showToast(msg, ms = 3000) {
@@ -1237,6 +1245,11 @@
       const pdfFile = new File([pdfBytes], pdfName, { type: 'application/pdf' });
 
       lastBundle = { pdfFile, audioFiles: separateAudioFiles };
+      progressModal.classList.add('hidden');
+      renderPostBundleBar();
+
+      // Trigger share immediately BEFORE IndexedDB writes so the user gesture token is preserved.
+      const sharePromise = triggerShare(pdfFile, separateAudioFiles, { fromAsyncBuild: true });
 
       // Mark bundled & insert divider
       const bundledAt = Date.now();
@@ -1249,11 +1262,7 @@
       selectedIds.clear();
       await reloadItems();
 
-      progressModal.classList.add('hidden');
-      renderPostBundleBar();
-
-      // Trigger one-tap native share!
-      await triggerShare(pdfFile, separateAudioFiles);
+      await sharePromise;
     } catch (err) {
       console.error('Bundle error:', err);
       progressModal.classList.add('hidden');
@@ -1261,35 +1270,45 @@
     }
   }
 
-  async function triggerShare(pdfFile, audioFiles = []) {
-    const allFiles = [pdfFile, ...audioFiles];
-    try {
-      if (navigator.canShare && navigator.canShare({ files: allFiles })) {
-        await navigator.share({
-          files: allFiles,
-          title: pdfFile.name
-        });
-        showToast('Shared to app!');
-        return;
-      }
-      // Fallback: share PDF alone (audio buttons remain ready in post-bundle bar)
-      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({
-          files: [pdfFile],
-          title: pdfFile.name
-        });
-        if (audioFiles.length) {
-          showToast(`PDF shared! Tap audio buttons above to share ${audioFiles.length} audio clip(s).`, 4500);
-        }
-        return;
-      }
-    } catch (err) {
-      if (err && err.name === 'AbortError') return; // user closed share sheet
-      console.warn('navigator.share fallback:', err);
+  function triggerShare(pdfFile, audioFiles = [], { fromAsyncBuild = false } = {}) {
+    if (!navigator.share) {
+      downloadFile(pdfFile);
+      showToast('Share menu unavailable here (needs HTTPS on Android) — PDF downloaded', 4500);
+      return Promise.resolve();
     }
-    // Desktop / non-share fallback: download PDF
-    downloadFile(pdfFile);
-    showToast('Downloaded consolidated PDF (attach it directly in Gemini)');
+
+    // If an async PDF build outlived the browser's user-gesture window, don't auto-download;
+    // leave the ready "Share PDF" button so the next tap opens the native share sheet directly.
+    if (fromAsyncBuild && navigator.userActivation && !navigator.userActivation.isActive) {
+      showToast('PDF ready! Tap "Share PDF" above to open the share menu.', 5000);
+      return Promise.resolve();
+    }
+
+    const allFiles = audioFiles.length ? [pdfFile, ...audioFiles] : [pdfFile];
+    const canShareAll = navigator.canShare ? navigator.canShare({ files: allFiles }) : false;
+    const filesToShare = (audioFiles.length && !canShareAll) ? [pdfFile] : allFiles;
+
+    // Call navigator.share synchronously before any await to preserve transient user activation.
+    return navigator.share({ files: filesToShare })
+      .then(() => {
+        if (audioFiles.length && filesToShare.length === 1) {
+          showToast(`PDF shared! Tap audio buttons above to share ${audioFiles.length} audio clip(s).`, 4500);
+        } else {
+          showToast('Shared!');
+        }
+      })
+      .catch((err) => {
+        if (err && err.name === 'AbortError') return; // user dismissed share sheet
+        console.warn('navigator.share error:', err);
+        if (err && err.name === 'NotAllowedError') {
+          showToast('PDF ready! Tap "Share PDF" above to open the share menu.', 5000);
+          return;
+        }
+        // Only fall back to download for genuine unsupported-share errors, and surface the reason.
+        downloadFile(pdfFile);
+        const reason = err ? `${err.name || 'Error'}: ${err.message || ''}`.trim() : 'unsupported';
+        showToast(`Could not open share menu (${reason}) — downloaded PDF`, 5500);
+      });
   }
 
   function downloadFile(file) {
@@ -1332,16 +1351,16 @@
       const aBtn = document.createElement('button');
       aBtn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold';
       aBtn.textContent = `🎙️ Share Audio ${i + 1}`;
-      aBtn.onclick = async () => {
-        if (navigator.canShare && navigator.canShare({ files: [af] })) {
-          try {
-            await navigator.share({ files: [af], title: af.name });
-          } catch (e) {
-            if (e.name !== 'AbortError') downloadFile(af);
-          }
-        } else {
+      aBtn.onclick = () => {
+        if (!navigator.share) {
           downloadFile(af);
+          return;
         }
+        navigator.share({ files: [af] }).catch((e) => {
+          if (e && e.name === 'AbortError') return;
+          downloadFile(af);
+          showToast(`Audio share failed (${e?.name || 'Error'}) — downloaded clip`, 4500);
+        });
       };
       postBundleActions.appendChild(aBtn);
     });
