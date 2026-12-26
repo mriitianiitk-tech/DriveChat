@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drivechat-pwa-v6';
+const CACHE_NAME = 'drivechat-pwa-v7';
 const APP_SHELL = [
   './',
   './manifest.json',
@@ -84,8 +84,10 @@ self.addEventListener('fetch', (event) => {
             }
           }
 
-          if (combinedText || files.length > 0) {
-            await saveSharePayload(combinedText, files);
+          if (files.length > 0) {
+            await saveSharePayload('', files);
+          } else if (combinedText) {
+            await saveSharePayload(combinedText, []);
           }
           return Response.redirect('./?shared=1', 303);
         } catch (err) {

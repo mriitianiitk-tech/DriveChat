@@ -148,12 +148,19 @@
     <!-- COMPOSER BAR -->
     <footer class="bg-[#f0f2f5] dark:bg-[#202c33] border-t border-slate-200 dark:border-[#222d34] px-2.5 py-2 flex items-end gap-2 shrink-0">
       <input id="fileInput" type="file" multiple accept=".pdf,image/*,audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac,.amr,.txt" class="hidden" />
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
       <button id="attachBtn" title="Attach PDF, Image, or Audio" class="p-2.5 rounded-full text-slate-600 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-[#2a3942] shrink-0 transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
         </svg>
       </button>
       <textarea id="msgInput" rows="1" placeholder="Paste WhatsApp message or share files here..." class="flex-1 bg-white dark:bg-[#2a3942] border border-slate-200 dark:border-[#2a3942] dark:text-[#e9edef] dark:placeholder-[#8696a0] rounded-2xl px-3.5 py-2 text-sm resize-none max-h-32 focus:outline-none focus:border-emerald-600"></textarea>
+      <button id="cameraBtn" type="button" title="Take a photo" aria-label="Take a photo" class="p-2.5 rounded-full text-slate-600 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-[#2a3942] shrink-0 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+          <circle cx="12" cy="13" r="3"/>
+        </svg>
+      </button>
       <button id="sendBtn" title="Add to queue" class="p-2.5 rounded-full bg-[#00a884] hover:bg-[#029172] text-white shrink-0 shadow-sm transition">
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -291,6 +298,7 @@
   const postBundleActions = document.getElementById('postBundleActions');
   const msgInput = document.getElementById('msgInput');
   const fileInput = document.getElementById('fileInput');
+  const cameraInput = document.getElementById('cameraInput');
   const replyPreviewBar = document.getElementById('replyPreviewBar');
   const replyPreviewTitle = document.getElementById('replyPreviewTitle');
   const replyPreviewSnippet = document.getElementById('replyPreviewSnippet');
@@ -507,7 +515,8 @@
       let added = 0;
       const baseNow = Date.now();
       for (const rec of records.sort((a, b) => (a.receivedAt || 0) - (b.receivedAt || 0))) {
-        if (rec.text && rec.text.trim()) {
+        const hasFiles = Array.isArray(rec.files) && rec.files.length > 0;
+        if (!hasFiles && rec.text && rec.text.trim()) {
           await addTextItem(rec.text.trim(), rec.receivedAt || baseNow + added);
           added++;
         }
@@ -1420,6 +1429,28 @@
     fileInput.value = '';
     await reloadItems();
     showToast(`Added ${files.length} file(s)${replyTo ? ' in reply' : ''}`);
+  });
+
+  document.getElementById('cameraBtn').addEventListener('click', () => cameraInput.click());
+  cameraInput.addEventListener('change', async () => {
+    const files = Array.from(cameraInput.files || []);
+    if (!files.length) return;
+    const replyTo = replyTarget;
+    clearReplyTarget();
+    const baseNow = Date.now();
+    const now = new Date(baseNow);
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const buf = await f.arrayBuffer();
+      const name = f.name && f.name !== 'image.jpg' && f.name !== 'image.jpeg'
+        ? f.name
+        : `Camera_${stamp}${files.length > 1 ? `_${i + 1}` : ''}.jpg`;
+      await addFileBufferItem(name, f.type || 'image/jpeg', buf, baseNow + i, replyTo);
+    }
+    cameraInput.value = '';
+    await reloadItems();
+    showToast(`Added ${files.length === 1 ? 'photo' : `${files.length} photos`}${replyTo ? ' in reply' : ''}`);
   });
 
   bundleShareBtn.addEventListener('click', buildAndShareBatch);
